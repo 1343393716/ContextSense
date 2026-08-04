@@ -18,6 +18,10 @@
 - 依赖安装（npm install 等）一律在容器内执行，宿主机不装 Node 依赖。
 - 未经用户确认，禁止在宿主机直接执行 `npm install`、`pip install` 等污染宿主环境的命令。
 - 容器镜像拉取/依赖下载需要联网时，走 Docker daemon 网络，失败需向用户说明并请求授权。
+- **大体积镜像**（预估 > 500MB，如 Playwright 全量镜像）必须事先经用户确认，优先评估轻量替代方案。
+- **浏览器验证（E2E）**：macOS 下容器无法直连宿主机浏览器。未启用 Playwright 重型镜像时，
+  允许回退到宿主机验证：Google Chrome + playwright-core（安装在 `/tmp` 临时目录，不进仓库、
+  不污染宿主项目依赖），命令：`npm run test:e2e:local`。
 
 ## 本仓库专属约定
 

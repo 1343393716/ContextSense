@@ -33,3 +33,5 @@
 
 - 本地 git 仓库已初始化（`main`），功能开发在 `feat/` 分支
 - Docker 开发环境：`dev/compose.yaml`，测试/构建/依赖获取均在容器内执行
+- 浏览器验证（E2E）：macOS 容器无法直连宿主机浏览器；Playwright 重型镜像（1.6GB）需用户确认，
+  默认回退到宿主机 Google Chrome + playwright-core（装于 /tmp，不入仓库）
