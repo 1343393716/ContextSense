@@ -62,3 +62,22 @@
 
 - 网络失败自动重试次数由 1 次调整为 **3 次**（用户确认「重试3次保底」），v0.2 已完成并合并回 main。
 - v0.2 冒烟复测 F1–F10 全部通过（tests/manual-smoke.md）。
+
+## v0.3 需求（2026-08-04 已确认，分支 feat/right-click-popover）
+
+### 已确认决策
+1. 菜单项文案：「ContextSense 解释该术语」，contexts: selection
+2. 数据来源：浮层默认走模式一（API）；未配置 Key 时浮层内提示「前往设置」（不做免费试用入口）
+3. 浮层尺寸：固定宽度 ~360px，最大高度 ~60vh，内容区滚动；长内容（>350 字）复用「在页面查看完整释义」大卡片
+4. 菜单项固定显示（contexts: selection 保证有选中文本）
+5. 重选词行为：浮层立即移动到新选区附近；仅当新选词与上次不同时重新请求
+6. 关闭方式：ESC / 关闭按钮 / 点击浮层外（点击产生新选区时改为重定位+重解释）
+
+### 实现要点
+- manifest 新增权限：contextMenus
+- background：注册右键菜单；接收 content-script 的 POPOVER_EXPLAIN，读取配置调 callAIStream，
+  按 requestId 回传 POPOVER_STREAM / POPOVER_DONE / POPOVER_ERROR；完成时累计 token 到 storage.local
+- content-script：SHOW_POPOVER 建浮层（fixed 定位，computePopoverPosition 计算位置）；
+  监听 mouseup：新选区非空则重定位、选词变化则重新请求；无选区则关闭
+- libs/popover.js：纯函数计算浮层位置（下方优先，越界翻上，水平 clamp），可单测
+- 合规红线不变：浮层只读 AI 返回文本，不触碰页面私有数据，无自动点击
