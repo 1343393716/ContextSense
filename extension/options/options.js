@@ -1,6 +1,8 @@
 /**
- * 设置页：API Key / Base URL / 模型 / 模式二 AI 网页版选择。
- * 全部存入 chrome.storage.sync；「清除配置」后切换回免费试用模式。
+ * 设置页（v0.2）：
+ *   - 模式一：API Key / Base URL / 模型 / 超时时间（默认 10s）/ 测试连接 / 清除
+ *   - 累计 Token 统计：chrome.storage.local 持久化，支持重置
+ *   - 模式二：AI 网页版选择（DeepSeek / Qwen / 豆包 / Kimi / 自定义）
  */
 (() => {
   'use strict';
@@ -9,6 +11,7 @@
     apiKey: '',
     baseUrl: 'https://api.deepseek.com',
     model: 'deepseek-chat',
+    timeoutSeconds: 10,
     webTarget: { name: 'deepseek', url: 'https://chat.deepseek.com/' }
   };
 
@@ -20,12 +23,15 @@
     custom: { name: 'custom', url: '' }
   };
 
+  var EMPTY_STATS = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+
   var $ = function (id) { return document.getElementById(id); };
 
   var els = {
     apiKey: $('apiKey'),
     baseUrl: $('baseUrl'),
     model: $('model'),
+    timeoutSeconds: $('timeoutSeconds'),
     webTarget: $('webTarget'),
     webTargetUrl: $('webTargetUrl'),
     rowCustomUrl: $('row-custom-url'),
@@ -33,6 +39,10 @@
     btnSave: $('btn-save'),
     btnTest: $('btn-test'),
     btnClear: $('btn-clear'),
+    btnResetTokens: $('btn-reset-tokens'),
+    statPrompt: $('statPrompt'),
+    statCompletion: $('statCompletion'),
+    statTotal: $('statTotal'),
     status: $('status')
   };
 
@@ -46,15 +56,33 @@
     els.rowCustomUrl.classList.toggle('hidden', !isCustom);
   }
 
+  function clampTimeout(value) {
+    var n = Math.round(Number(value));
+    if (!Number.isFinite(n) || n < 5) return 5;
+    if (n > 120) return 120;
+    return n;
+  }
+
   function load() {
     return chrome.storage.sync.get(DEFAULTS).then(function (cfg) {
       els.apiKey.value = cfg.apiKey || '';
       els.baseUrl.value = cfg.baseUrl || DEFAULTS.baseUrl;
       els.model.value = cfg.model || DEFAULTS.model;
+      els.timeoutSeconds.value = clampTimeout(cfg.timeoutSeconds);
       var name = (cfg.webTarget && cfg.webTarget.name) || 'deepseek';
       els.webTarget.value = WEB_TARGETS[name] ? name : 'custom';
       els.webTargetUrl.value = (cfg.webTarget && cfg.webTarget.url) || '';
       syncCustomRow();
+      return loadTokenStats();
+    });
+  }
+
+  function loadTokenStats() {
+    return chrome.storage.local.get({ tokenStats: EMPTY_STATS }).then(function (data) {
+      var s = data.tokenStats || EMPTY_STATS;
+      els.statPrompt.textContent = Number(s.prompt_tokens) || 0;
+      els.statCompletion.textContent = Number(s.completion_tokens) || 0;
+      els.statTotal.textContent = Number(s.total_tokens) || 0;
     });
   }
 
@@ -82,6 +110,7 @@
       apiKey: els.apiKey.value.trim(),
       baseUrl: els.baseUrl.value.trim() || DEFAULTS.baseUrl,
       model: els.model.value.trim() || DEFAULTS.model,
+      timeoutSeconds: clampTimeout(els.timeoutSeconds.value),
       webTarget: webTarget
     }).then(function () {
       setStatus('已保存 ✓');
@@ -89,14 +118,23 @@
   }
 
   function clearConfig() {
-    return chrome.storage.sync.remove(['apiKey', 'baseUrl', 'model', 'webTarget']).then(function () {
+    return chrome.storage.sync.remove(['apiKey', 'baseUrl', 'model', 'timeoutSeconds', 'webTarget']).then(function () {
       els.apiKey.value = '';
       els.baseUrl.value = DEFAULTS.baseUrl;
       els.model.value = DEFAULTS.model;
+      els.timeoutSeconds.value = DEFAULTS.timeoutSeconds;
       els.webTarget.value = 'deepseek';
       els.webTargetUrl.value = '';
       syncCustomRow();
       setStatus('配置已清除，已切换为「免费试用」模式。');
+    });
+  }
+
+  function resetTokenStats() {
+    return chrome.storage.local.set({ tokenStats: EMPTY_STATS }).then(function () {
+      return loadTokenStats();
+    }).then(function () {
+      setStatus('累计统计已重置。');
     });
   }
 
@@ -117,7 +155,7 @@
       model: cfg.model,
       term: '测试',
       context: { title: '连接测试', excerpt: '这是一个连接测试。' },
-      timeoutMs: 15000
+      timeoutMs: clampTimeout(els.timeoutSeconds.value) * 1000
     }).then(function () {
       setStatus('连接成功 ✓');
     }).catch(function (err) {
@@ -129,6 +167,7 @@
     els.btnSave.addEventListener('click', save);
     els.btnClear.addEventListener('click', clearConfig);
     els.btnTest.addEventListener('click', testConnection);
+    els.btnResetTokens.addEventListener('click', resetTokenStats);
     els.webTarget.addEventListener('change', syncCustomRow);
     els.btnToggleKey.addEventListener('click', function () {
       var show = els.apiKey.type === 'password';
