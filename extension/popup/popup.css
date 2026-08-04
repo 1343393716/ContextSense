@@ -48,6 +48,33 @@ body {
 
 .icon-btn:hover { background: #f1f5f9; color: var(--text); }
 
+.mode-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.mode-tab {
+  flex: 1;
+  padding: 9px 0;
+  border: none;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.mode-tab.active {
+  color: var(--primary-dark);
+  border-bottom-color: var(--primary);
+}
+
+.mode-tab:hover { color: var(--text); }
+
+.pane { min-height: 190px; }
+
 #view {
   padding: 14px;
   min-height: 190px;
@@ -129,6 +156,31 @@ button { font-family: inherit; }
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.stream-text {
+  margin: 8px 0 0;
+  padding: 10px;
+  max-height: 180px;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: 12px/1.7 inherit;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.usage-line {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.result-warn {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--danger);
 }
 
 .error-text {

@@ -1,10 +1,13 @@
 /**
- * 弹窗逻辑。
+ * 弹窗逻辑（v0.2）：
+ *   - 顶部「模式一 / 模式二」标签页切换，两种模式状态独立
+ *   - 模式一：流式逐字渲染释义；展示本次/累计 token；结果过长时可在页面打开完整大卡片
+ *   - 模式二：免费试用（打开 AI 网页版 + 半自动填充）与回答粘贴
  *
- * 消息流：
- *   1) 打开弹窗 -> chrome.tabs.query 拿当前标签页 -> 向 content-script 发 GET_CONTEXT 拉取选词与上下文；
- *   2) 模式一：读取 chrome.storage.sync 配置，AI.callAI 直连（异常分类见 libs/ai.js）；
- *   3) 模式二：向 background 发 OPEN_WEB_ASSIST，打开用户选定的 AI 网页版。
+ * 消息契约：
+ *   content-script <- GET_CONTEXT（拉取选词+上下文）
+ *   content-script <- SHOW_ANSWER（在内容页展示完整释义大卡片）
+ *   background     <- OPEN_WEB_ASSIST（打开 AI 网页版）
  */
 (() => {
   'use strict';
@@ -13,55 +16,110 @@
     apiKey: '',
     baseUrl: 'https://api.deepseek.com',
     model: 'deepseek-chat',
+    timeoutSeconds: 10,
     webTarget: { name: 'deepseek', url: 'https://chat.deepseek.com/' }
   };
+  var LONG_RESULT_THRESHOLD = 600; // 释义超过该长度时提供「在页面查看完整释义」
   var MAX_PASTE_CHARS = 4000;
 
   var $ = function (id) { return document.getElementById(id); };
 
   var els = {
-    states: {
-      idle: $('state-idle'),
-      selected: $('state-selected'),
-      loading: $('state-loading'),
-      result: $('state-result'),
-      error: $('state-error'),
-      paste: $('state-paste')
-    },
-    termText: $('termText'),
+    tabMode1: $('tab-mode1'),
+    tabMode2: $('tab-mode2'),
+    paneMode1: $('pane-mode1'),
+    paneMode2: $('pane-mode2'),
+    termText1: $('termText1'),
+    termText2: $('termText2'),
     resultText: $('resultText'),
-    errorText: $('errorText'),
+    usageLine: $('usageLine'),
+    resultWarn: $('resultWarn'),
+    streamArea: $('m1-stream'),
+    errorText1: $('errorText1'),
+    errorText2: $('errorText2'),
     pasteArea: $('pasteArea'),
     btnExplain: $('btn-explain'),
     btnTrial: $('btn-trial'),
     btnRetry: $('btn-retry'),
+    btnRetry2: $('btn-retry2'),
     btnAgain: $('btn-again'),
     btnCopy: $('btn-copy'),
+    btnOpenPage: $('btn-open-page'),
     btnGotoSettings: $('btn-goto-settings'),
+    btnGotoSettings2: $('btn-goto-settings2'),
     btnSettings: $('btn-settings'),
     btnPasteShow: $('btn-paste-show'),
     btnReopen: $('btn-reopen')
   };
 
+  var PANES = {
+    mode1: {
+      pane: els.paneMode1,
+      states: {
+        idle: $('m1-idle'),
+        selected: $('m1-selected'),
+        loading: $('m1-loading'),
+        result: $('m1-result'),
+        error: $('m1-error')
+      }
+    },
+    mode2: {
+      pane: els.paneMode2,
+      states: {
+        idle: $('m2-idle'),
+        selected: $('m2-selected'),
+        paste: $('m2-paste'),
+        error: $('m2-error')
+      }
+    }
+  };
+
   var activeTab = null;
   var pageContext = null;
   var lastAnswer = '';
+  var activeMode = 'mode1';
 
-  function showState(name) {
-    Object.keys(els.states).forEach(function (key) {
-      els.states[key].classList.toggle('hidden', key !== name);
+  // ---------- 视图 ----------
+  function showState(mode, name) {
+    var pane = PANES[mode];
+    Object.keys(pane.states).forEach(function (key) {
+      pane.states[key].classList.toggle('hidden', key !== name);
     });
+  }
+
+  function switchMode(mode) {
+    activeMode = mode;
+    els.tabMode1.classList.toggle('active', mode === 'mode1');
+    els.tabMode2.classList.toggle('active', mode === 'mode2');
+    els.tabMode1.setAttribute('aria-selected', mode === 'mode1' ? 'true' : 'false');
+    els.tabMode2.setAttribute('aria-selected', mode === 'mode2' ? 'true' : 'false');
+    els.paneMode1.classList.toggle('hidden', mode !== 'mode1');
+    els.paneMode2.classList.toggle('hidden', mode !== 'mode2');
+    renderForMode(mode);
+  }
+
+  function renderForMode(mode) {
+    if (!pageContext) return;
+    if (mode === 'mode1') {
+      els.termText1.textContent = pageContext.selection;
+      showState('mode1', pageContext.selection ? 'selected' : 'idle');
+    } else {
+      els.termText2.textContent = pageContext.selection;
+      showState('mode2', pageContext.selection ? 'selected' : 'idle');
+    }
+  }
+
+  function showError(mode, message) {
+    if (mode === 'mode1') els.errorText1.textContent = message;
+    else els.errorText2.textContent = message;
+    showState(mode, 'error');
   }
 
   function isUsablePage(tab) {
     return !!tab && typeof tab.url === 'string' && /^https?:\/\//i.test(tab.url);
   }
 
-  function showError(message) {
-    els.errorText.textContent = message;
-    showState('error');
-  }
-
+  // ---------- 消息 ----------
   function requestContext(tabId) {
     return chrome.tabs.sendMessage(tabId, { type: 'GET_CONTEXT' }).then(function (resp) {
       if (!resp || resp.ok !== true) {
@@ -71,7 +129,6 @@
     });
   }
 
-  // 页面在扩展安装前已加载时 content-script 缺失：主动补注入一次（脚本内置幂等保护）
   function ensureContentScript(tabId) {
     return requestContext(tabId).catch(function () {
       return chrome.scripting.executeScript({
@@ -83,61 +140,111 @@
     });
   }
 
+  // ---------- 初始化 ----------
   function init() {
-    bindEvents();
     return chrome.tabs.query({ active: true, currentWindow: true }).then(function (tabs) {
       var tab = tabs && tabs[0];
       activeTab = tab;
       if (!isUsablePage(tab)) {
-        els.errorText.textContent = '当前页面不支持使用（浏览器内置页或商店页）。请在普通网页上选中术语后使用。';
-        showState('error');
+        els.errorText1.textContent = '当前页面不支持使用（浏览器内置页或商店页）。请在普通网页上选中术语后使用。';
+        showState('mode1', 'error');
         return;
       }
       return ensureContentScript(tab.id).then(function (ctx) {
         pageContext = ctx;
-        if (ctx.selection) {
-          els.termText.textContent = ctx.selection;
-          showState('selected');
-        } else {
-          showState('idle');
-        }
+        renderForMode(activeMode);
       }).catch(function () {
-        showError('无法连接到页面脚本，请刷新页面后重试。');
+        showError('mode1', '无法连接到页面脚本，请刷新页面后重试。');
       });
     });
   }
 
+  // ---------- 模式一：流式获取解释 ----------
   function explain() {
     if (!pageContext || !pageContext.selection) {
-      showState('idle');
+      showState('mode1', 'idle');
       return;
     }
     return chrome.storage.sync.get(DEFAULT_CONFIG).then(function (config) {
       if (!config.apiKey) {
-        els.errorText.textContent = '尚未配置 API Key。请前往设置页填写，或使用「免费试用」。';
-        showState('error');
+        showError('mode1', '尚未配置 API Key。请前往设置页填写，或切换到「模式二」使用免费试用。');
         return;
       }
-      showState('loading');
-      return AI.callAI({
+      showState('mode1', 'loading');
+      els.streamArea.classList.remove('hidden');
+      els.streamArea.textContent = '';
+
+      var streamed = '';
+      return AI.callAIStream({
         apiKey: config.apiKey,
         baseUrl: config.baseUrl,
         model: config.model,
         term: pageContext.selection,
-        context: pageContext.context
-      }).then(function (answer) {
-        lastAnswer = answer;
-        els.resultText.textContent = answer;
-        showState('result');
+        context: pageContext.context,
+        timeoutMs: (Number(config.timeoutSeconds) || 10) * 1000
+      }, function (delta) {
+        streamed += delta;
+        els.streamArea.textContent = streamed;
+        els.streamArea.scrollTop = els.streamArea.scrollHeight;
+      }).then(function (result) {
+        lastAnswer = result.content;
+        showResult(result.content, result.usage, '');
+        if (activeMode !== 'mode1') switchMode('mode1'); // 完成时回到模式一展示
+        return accumulateTokens(result.usage);
       }).catch(function (err) {
-        showError((err && err.message) || '出错了，请重试。');
+        if (streamed.trim()) {
+          // 流式中断但已有部分内容：降级展示并提示
+          lastAnswer = streamed.trim();
+          showResult(lastAnswer, null, (err && err.message) || '输出中断，以上为已生成的部分内容。');
+        } else {
+          showError('mode1', (err && err.message) || '出错了，请重试。');
+        }
       });
     });
   }
 
+  function showResult(answer, usage, warning) {
+    lastAnswer = answer;
+    var isLong = answer.length > LONG_RESULT_THRESHOLD;
+    els.resultText.textContent = isLong ? answer.slice(0, LONG_RESULT_THRESHOLD) + '…' : answer;
+    els.btnOpenPage.classList.toggle('hidden', !isLong);
+    els.usageLine.textContent = formatUsage(usage);
+    els.resultWarn.textContent = warning || '';
+    els.resultWarn.classList.toggle('hidden', !warning);
+    showState('mode1', 'result');
+  }
+
+  function formatUsage(usage) {
+    if (!usage) return '本次 token：—';
+    return '本次 token：' + usage.total_tokens +
+      '（输入 ' + usage.prompt_tokens + ' · 输出 ' + usage.completion_tokens + '）';
+  }
+
+  function accumulateTokens(usage) {
+    if (!usage) return Promise.resolve();
+    return chrome.storage.local
+      .get({ tokenStats: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } })
+      .then(function (data) {
+        var next = AI.accumulateUsage(data.tokenStats, usage);
+        return chrome.storage.local.set({ tokenStats: next });
+      });
+  }
+
+  function openPageAnswer() {
+    if (!activeTab || !lastAnswer) return;
+    chrome.tabs.sendMessage(activeTab.id, {
+      type: 'SHOW_ANSWER',
+      text: lastAnswer,
+      term: pageContext ? pageContext.selection : ''
+    }).catch(function () {
+      showError('mode1', '无法在页面显示完整释义，请刷新页面后重试。');
+    });
+  }
+
+  // ---------- 模式二：免费试用 ----------
   function startTrial() {
     if (!pageContext || !pageContext.selection) {
-      showState('idle');
+      showState('mode2', 'idle');
       return;
     }
     return chrome.storage.sync.get(DEFAULT_CONFIG).then(function (config) {
@@ -145,19 +252,34 @@
       var prompt = AI.buildUserPrompt(pageContext.selection, pageContext.context);
       return chrome.runtime.sendMessage({ type: 'OPEN_WEB_ASSIST', url: target, prompt: prompt })
         .then(function () {
-          // 新标签页激活后弹窗会自动关闭；页面内会显示操作提示浮层
-          showState('paste');
+          showState('mode2', 'paste');
         })
         .catch(function (err) {
-          showError('打开 AI 网页版失败：' + ((err && err.message) || err));
+          showError('mode2', '打开 AI 网页版失败：' + ((err && err.message) || err));
         });
     });
   }
 
+  function showPastedAnswer() {
+    var text = els.pasteArea.value.trim();
+    if (!text) {
+      els.pasteArea.focus();
+      return;
+    }
+    lastAnswer = text.length > MAX_PASTE_CHARS ? text.slice(0, MAX_PASTE_CHARS) + '…' : text;
+    els.resultText.textContent = lastAnswer;
+    els.usageLine.textContent = '';
+    els.resultWarn.textContent = '';
+    els.resultWarn.classList.add('hidden');
+    els.btnOpenPage.classList.add('hidden');
+    showState('mode1', 'result');
+    switchMode('mode1');
+  }
+
+  // ---------- 复制 ----------
   function copyResult() {
     if (!lastAnswer) return;
     return navigator.clipboard.writeText(lastAnswer).catch(function () {
-      // 降级复制（旧版 API）
       var ta = document.createElement('textarea');
       ta.value = lastAnswer;
       document.body.appendChild(ta);
@@ -171,32 +293,27 @@
     });
   }
 
-  function showPastedAnswer() {
-    var text = els.pasteArea.value.trim();
-    if (!text) {
-      els.pasteArea.focus();
-      return;
-    }
-    lastAnswer = text.length > MAX_PASTE_CHARS ? text.slice(0, MAX_PASTE_CHARS) + '…' : text;
-    els.resultText.textContent = lastAnswer;
-    showState('result');
-  }
-
   function openOptions() {
     chrome.runtime.openOptionsPage();
   }
 
   function bindEvents() {
+    els.tabMode1.addEventListener('click', function () { switchMode('mode1'); });
+    els.tabMode2.addEventListener('click', function () { switchMode('mode2'); });
     els.btnExplain.addEventListener('click', explain);
     els.btnTrial.addEventListener('click', startTrial);
     els.btnRetry.addEventListener('click', init);
+    els.btnRetry2.addEventListener('click', init);
     els.btnAgain.addEventListener('click', init);
     els.btnCopy.addEventListener('click', copyResult);
+    els.btnOpenPage.addEventListener('click', openPageAnswer);
     els.btnGotoSettings.addEventListener('click', openOptions);
+    els.btnGotoSettings2.addEventListener('click', openOptions);
     els.btnSettings.addEventListener('click', openOptions);
     els.btnPasteShow.addEventListener('click', showPastedAnswer);
     els.btnReopen.addEventListener('click', startTrial);
   }
 
+  bindEvents();
   init();
 })();
