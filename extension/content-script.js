@@ -66,6 +66,10 @@
 
   // ---------- 页面大卡片（完整释义展示，v0.2） ----------
   function showLargeCard(text, term) {
+    // 防叠加：重复打开前先移除已有卡片
+    var existing = document.querySelector('[data-contextsense-card]');
+    if (existing && existing.remove) existing.remove();
+
     var overlay = document.createElement('div');
     overlay.setAttribute('data-contextsense-card', 'true');
     var os = overlay.style;
