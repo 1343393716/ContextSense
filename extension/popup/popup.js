@@ -19,7 +19,7 @@
     timeoutSeconds: 10,
     webTarget: { name: 'deepseek', url: 'https://chat.deepseek.com/' }
   };
-  var LONG_RESULT_THRESHOLD = 600; // 释义超过该长度时提供「在页面查看完整释义」
+  var LONG_RESULT_THRESHOLD = 350; // 释义超过该长度时提供「在页面查看完整释义」
   var MAX_PASTE_CHARS = 4000;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -175,14 +175,23 @@
       els.streamArea.textContent = '';
 
       var streamed = '';
+      var retrying = false;
       return AI.callAIStream({
         apiKey: config.apiKey,
         baseUrl: config.baseUrl,
         model: config.model,
         term: pageContext.selection,
         context: pageContext.context,
-        timeoutMs: (Number(config.timeoutSeconds) || 10) * 1000
+        timeoutMs: (Number(config.timeoutSeconds) || 10) * 1000,
+        onRetry: function (attempt) {
+          retrying = true;
+          els.streamArea.textContent = '网络异常，正在自动重试（第 ' + attempt + ' 次）…';
+        }
       }, function (delta) {
+        if (retrying) {
+          retrying = false;
+          els.streamArea.textContent = '';
+        }
         streamed += delta;
         els.streamArea.textContent = streamed;
         els.streamArea.scrollTop = els.streamArea.scrollHeight;

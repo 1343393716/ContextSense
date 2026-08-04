@@ -7,7 +7,7 @@
   'use strict';
 
   var DEFAULT_TIMEOUT_MS = 30000;   // 兜底值；popup/options 会按用户配置（默认 10s）传入 timeoutMs
-  var MAX_TOKENS = 300;
+  var MAX_TOKENS = 600;
 
   function ApiError(code, message) {
     var err = new Error(message);
@@ -34,9 +34,10 @@
 
   function systemPrompt() {
     return '你是一个专业术语解释助手。用户会提供一段文章背景和一个专业术语（可能是缩写）。' +
-      '请结合文章背景，解释该术语在此特定语境下的准确含义，不要照搬通用词典释义。要求：' +
-      '1) 用中文回答；2) 正文控制在 150 字以内；3) 若为缩写，先给出全称再解释；' +
-      '4) 直接输出释义，不要复述问题或添加额外说明。';
+      '请结合文章背景，从以下四个方面解释该术语在此语境下的含义：' +
+      '1) 全称与中文名（如为缩写）；2) 在当前语境中的具体含义（紧扣文章内容，不要照搬词典）；' +
+      '3) 一个贴近文章的示例；4) 一句话补充说明或相关概念。' +
+      '要求：用中文回答；整体控制在 400 字以内；直接输出，不要复述问题。';
   }
 
   function buildUserPrompt(term, context) {
@@ -238,9 +239,10 @@
         // 网络级失败：自动重试 1 次（尚未收到任何响应，重复成本可控）
         if (attempts < maxRetries) {
           attempts += 1;
+          if (opts.onRetry) opts.onRetry(attempts);
           return doFetch();
         }
-        throw ApiError('network', ERROR_MESSAGES.network);
+        throw ApiError('network', ERROR_MESSAGES.network + '（已自动重试 ' + attempts + ' 次）');
       }
     }
 
