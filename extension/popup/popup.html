@@ -19,18 +19,15 @@
   <main id="view">
     <!-- ======== 模式一：API 直连 ======== -->
     <section id="pane-mode1" class="pane">
-      <div class="explain-mode">
-        <span class="explain-mode-label">解释模式</span>
-        <div class="explain-mode-toggle" role="group" aria-label="解释模式">
-          <label class="explain-mode-item">
-            <input type="radio" name="explainMode" id="mode-casual" value="casual" checked />
-            <span>非专业</span>
-          </label>
-          <label class="explain-mode-item">
-            <input type="radio" name="explainMode" id="mode-professional" value="professional" />
-            <span>专业</span>
-          </label>
-        </div>
+      <div class="explain-mode" role="group" aria-label="解释模式">
+        <label class="explain-mode-item">
+          <input type="radio" name="explainMode" id="mode-casual" value="casual" checked />
+          <span>非专业</span>
+        </label>
+        <label class="explain-mode-item">
+          <input type="radio" name="explainMode" id="mode-professional" value="professional" />
+          <span>专业</span>
+        </label>
       </div>
       <p id="modeHint" class="explain-mode-hint">通俗简短，适合非技术/学术文档，节省 token</p>
 
