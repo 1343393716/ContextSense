@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  var DEFAULT_TIMEOUT_MS = 30000;
+  var DEFAULT_TIMEOUT_MS = 30000;   // 兜底值；popup/options 会按用户配置（默认 10s）传入 timeoutMs
   var MAX_TOKENS = 300;
 
   function ApiError(code, message) {
@@ -142,13 +142,178 @@
     }
   }
 
+  function normalizeUsage(u) {
+    if (!u) return null;
+    var prompt = Number(u.prompt_tokens) || 0;
+    var completion = Number(u.completion_tokens) || 0;
+    var total = Number(u.total_tokens) || (prompt + completion);
+    return { prompt_tokens: prompt, completion_tokens: completion, total_tokens: total };
+  }
+
+  function accumulateUsage(current, usage) {
+    var c = current || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+    var u = usage || {};
+    return {
+      prompt_tokens: (Number(c.prompt_tokens) || 0) + (Number(u.prompt_tokens) || 0),
+      completion_tokens: (Number(c.completion_tokens) || 0) + (Number(u.completion_tokens) || 0),
+      total_tokens: (Number(c.total_tokens) || 0) + (Number(u.total_tokens) || 0)
+    };
+  }
+
+  function handleSSELine(line, state) {
+    var trimmed = String(line || '').trim();
+    if (trimmed.indexOf('data:') !== 0) return;
+    var payload = trimmed.slice(5).trim();
+    if (!payload || payload === '[DONE]') return;
+    var obj;
+    try {
+      obj = JSON.parse(payload);
+    } catch (e) {
+      return; // 忽略非 JSON 的行（如 keep-alive 注释）
+    }
+    if (obj.usage && (obj.usage.prompt_tokens !== undefined || obj.usage.total_tokens !== undefined)) {
+      state.usage = normalizeUsage(obj.usage);
+    }
+    var delta = obj.choices && obj.choices[0] && obj.choices[0].delta && obj.choices[0].delta.content;
+    if (typeof delta === 'string' && delta) {
+      state.content += delta;
+      if (state.onChunk) state.onChunk(delta);
+    }
+  }
+
+  /**
+   * 模式一流式调用（SSE 逐字渲染）。
+   * @param {Object} opts 同 callAI，另支持 maxRetries（默认 1）
+   * @param {Function} onChunk 每收到一段内容增量时回调（渲染用）
+   * @returns {Promise<{content: string, usage: Object|null}>}
+   */
+  async function callAIStream(opts, onChunk) {
+    var apiKey = String(opts.apiKey || '').trim();
+    var baseUrl = normalizeBaseUrl(opts.baseUrl);
+    var model = String(opts.model || 'deepseek-chat').trim();
+    var timeoutMs = opts.timeoutMs || DEFAULT_TIMEOUT_MS;
+    var fetchImpl = opts.fetchImpl || global.fetch;
+    var maxRetries = opts.maxRetries === undefined ? 1 : opts.maxRetries;
+
+    if (!apiKey) throw ApiError('unauthorized', ERROR_MESSAGES.unauthorized);
+    if (!baseUrl) throw ApiError('config', ERROR_MESSAGES.config);
+
+    var url = baseUrl + '/v1/chat/completions';
+    var controller = new AbortController();
+    var timer = null;
+    var attempts = 0;
+
+    function requestOptions() {
+      return {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + apiKey
+        },
+        body: JSON.stringify({
+          model: model,
+          messages: buildMessages(opts.term, opts.context),
+          max_tokens: MAX_TOKENS,
+          stream: true,
+          stream_options: { include_usage: true }
+        }),
+        signal: controller.signal
+      };
+    }
+
+    function resetInactivityTimer() {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () {
+        controller.abort();
+      }, timeoutMs);
+    }
+
+    async function doFetch() {
+      try {
+        return await fetchImpl(url, requestOptions());
+      } catch (err) {
+        if (err && (err.name === 'AbortError' || err.code === 20)) {
+          throw ApiError('timeout', ERROR_MESSAGES.timeout + '（' + Math.round(timeoutMs / 1000) + ' 秒）');
+        }
+        // 网络级失败：自动重试 1 次（尚未收到任何响应，重复成本可控）
+        if (attempts < maxRetries) {
+          attempts += 1;
+          return doFetch();
+        }
+        throw ApiError('network', ERROR_MESSAGES.network);
+      }
+    }
+
+    var resp = await doFetch();
+
+    if (!resp.ok) {
+      var detail = await readErrorDetail(resp);
+      if (resp.status === 401) throw ApiError('unauthorized', ERROR_MESSAGES.unauthorized);
+      if (resp.status === 403) throw ApiError('forbidden', ERROR_MESSAGES.forbidden);
+      if (resp.status === 429) throw ApiError('rate_limit', ERROR_MESSAGES.rate_limit);
+      if (resp.status >= 500) throw ApiError('server', ERROR_MESSAGES.server + '（HTTP ' + resp.status + '）');
+      throw ApiError('http', ERROR_MESSAGES.http + '（HTTP ' + resp.status + '）' + (detail ? '：' + detail : ''));
+    }
+
+    var reader = resp.body && resp.body.getReader ? resp.body.getReader() : null;
+
+    // 网关未返回流式 body：降级为整体 JSON（不流式渲染）
+    if (!reader) {
+      var data = await resp.json();
+      var wholeContent = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (typeof wholeContent !== 'string' || !wholeContent.trim()) {
+        throw ApiError('parse', ERROR_MESSAGES.parse);
+      }
+      var wholeUsage = normalizeUsage(data && data.usage);
+      if (onChunk) onChunk(wholeContent);
+      return { content: wholeContent.trim(), usage: wholeUsage };
+    }
+
+    var decoder = new TextDecoder('utf-8');
+    var buffer = '';
+    var state = { content: '', usage: null, onChunk: onChunk };
+
+    try {
+      resetInactivityTimer();
+      while (true) {
+        var piece;
+        try {
+          piece = await reader.read();
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            throw ApiError('timeout', ERROR_MESSAGES.timeout + '（' + Math.round(timeoutMs / 1000) + ' 秒）');
+          }
+          throw ApiError('network', ERROR_MESSAGES.network);
+        }
+        if (piece.done) break;
+        resetInactivityTimer();
+        buffer += decoder.decode(piece.value, { stream: true });
+        var lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (var i = 0; i < lines.length; i++) handleSSELine(lines[i], state);
+      }
+      if (buffer.trim()) handleSSELine(buffer, state);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+
+    if (!state.content.trim()) {
+      throw ApiError('parse', ERROR_MESSAGES.parse);
+    }
+    return { content: state.content.trim(), usage: state.usage };
+  }
+
   var api = {
     callAI: callAI,
+    callAIStream: callAIStream,
     ApiError: ApiError,
     ERROR_MESSAGES: ERROR_MESSAGES,
     systemPrompt: systemPrompt,
     buildUserPrompt: buildUserPrompt,
-    buildMessages: buildMessages
+    buildMessages: buildMessages,
+    normalizeUsage: normalizeUsage,
+    accumulateUsage: accumulateUsage,
+    handleSSELine: handleSSELine
   };
 
   global.AI = api;
