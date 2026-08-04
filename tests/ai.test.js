@@ -199,19 +199,19 @@ test('callAIStream：HTTP 401 -> unauthorized（不进入流解析）', async ()
   );
 });
 
-test('callAIStream：网络失败自动重试 1 次后成功', async () => {
+test('callAIStream：网络失败自动重试 3 次后成功', async () => {
   let calls = 0;
   const fetchImpl = async () => {
     calls += 1;
-    if (calls === 1) throw new TypeError('ECONNREFUSED');
+    if (calls <= 3) throw new TypeError('ECONNREFUSED');
     return streamResponse([sse({ choices: [{ delta: { content: '重试成功' } }] }), 'data: [DONE]\n\n']);
   };
   const result = await AI.callAIStream(Object.assign({}, BASE, { fetchImpl }));
   assert.equal(result.content, '重试成功');
-  assert.equal(calls, 2);
+  assert.equal(calls, 4);
 });
 
-test('callAIStream：重试 1 次后仍网络失败 -> network', async () => {
+test('callAIStream：重试 3 次后仍网络失败 -> network', async () => {
   let calls = 0;
   const fetchImpl = async () => {
     calls += 1;
@@ -219,7 +219,7 @@ test('callAIStream：重试 1 次后仍网络失败 -> network', async () => {
   };
   await assert.rejects(
     () => AI.callAIStream(Object.assign({}, BASE, { fetchImpl })),
-    (err) => err.code === 'network' && calls === 2
+    (err) => err.code === 'network' && calls === 4
   );
 });
 
@@ -286,7 +286,7 @@ test('callAIStream：网络失败触发 onRetry 回调后成功', async () => {
   let retried = 0;
   const fetchImpl = async () => {
     calls += 1;
-    if (calls === 1) throw new TypeError('ECONNRESET');
+    if (calls <= 3) throw new TypeError('ECONNRESET');
     return streamResponse([sse({ choices: [{ delta: { content: 'ok' } }] }), 'data: [DONE]\n\n']);
   };
   const result = await AI.callAIStream(Object.assign({}, BASE, {
@@ -294,13 +294,13 @@ test('callAIStream：网络失败触发 onRetry 回调后成功', async () => {
     onRetry: function (attempt) { retried = attempt; }
   }));
   assert.equal(result.content, 'ok');
-  assert.equal(retried, 1);
+  assert.equal(retried, 3);
 });
 
 test('callAIStream：重试仍失败时错误文案包含已重试次数', async () => {
   const fetchImpl = async () => { throw new TypeError('ECONNRESET'); };
   await assert.rejects(
     () => AI.callAIStream(Object.assign({}, BASE, { fetchImpl })),
-    (err) => err.code === 'network' && err.message.includes('已自动重试 1 次')
+    (err) => err.code === 'network' && err.message.includes('已自动重试 3 次')
   );
 });

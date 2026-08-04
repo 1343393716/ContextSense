@@ -194,7 +194,7 @@
     var model = String(opts.model || 'deepseek-chat').trim();
     var timeoutMs = opts.timeoutMs || DEFAULT_TIMEOUT_MS;
     var fetchImpl = opts.fetchImpl || global.fetch;
-    var maxRetries = opts.maxRetries === undefined ? 1 : opts.maxRetries;
+    var maxRetries = opts.maxRetries === undefined ? 3 : opts.maxRetries;
 
     if (!apiKey) throw ApiError('unauthorized', ERROR_MESSAGES.unauthorized);
     if (!baseUrl) throw ApiError('config', ERROR_MESSAGES.config);
