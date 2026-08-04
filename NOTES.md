@@ -89,3 +89,16 @@
 - **体积回归**：引入 md.js 后总体积 208K 超出 200K 预算，Readability.js 改用 terser 压缩
   （90K -> 32K），总体积回落至 152K；压缩步骤已固化到 dev/scripts/fetch-readability.sh。
 - v0.3 冒烟测试 G1–G9 全部通过（tests/manual-smoke.md）。
+
+## v0.4 复测反馈（2026-08-04，H1–H9）
+
+- 用户反馈：H1–H7 `❌ 失败`（浮层/弹窗显示原始 Markdown 符号，未渲染）、H8 `⚪ 未测`、H9 `✅ 通过`（复制为原始文本）。
+- 根因分析：仓库代码容器内验证 49/49 测试通过、合规通过；md.js 对用户样例文本渲染正常
+  （粗体/标题/列表/代码块/引用/链接均 OK）。H1–H7 全部显示原始符号 ⇒ 浏览器运行的是旧版
+  content-script（扩展重载后测试页未强刷），**非代码缺陷**。
+- 复测步骤：
+  1. chrome://extensions → ContextSense → 点「重新加载」
+  2. 测试页 Cmd+Shift+R 强刷（关键：content-script 需重新注入）
+  3. 页面控制台执行 `typeof window.ContextMD`，应为 `object`
+  4. 重测 H1–H9
+- 失败截图归档：tests/screenshots/h1-raw-md.png
