@@ -35,3 +35,25 @@
 - Docker 开发环境：`dev/compose.yaml`，测试/构建/依赖获取均在容器内执行
 - 浏览器验证（E2E）：macOS 容器无法直连宿主机浏览器；Playwright 重型镜像（1.6GB）需用户确认，
   默认回退到宿主机 Google Chrome + playwright-core（装于 /tmp，不入仓库）
+
+---
+
+# v0.2 需求（2026-08-04 已确认，分支 feat/popup-enhancement）
+
+## 来源
+首轮冒烟测试反馈（tests/manual-smoke.md）：API 模式 A/B/C 全部通过，模式二暂缓测试。
+
+## 已确认决策
+1. 弹窗双模式「标签页」切换（方案 A：本轮不做右键菜单/鼠标浮层，放下一迭代）
+2. 长结果展示：弹窗内预览 + 「在页面查看完整释义」→ content-script 内容页大卡片（阈值 600 字）
+3. Token 统计：本次用量（popup 结果卡）+ 累计用量（chrome.storage.local，options 展示并支持重置）
+4. 模式一改为流式输出（stream:true + SSE 逐字渲染；stream_options.include_usage 取 token）
+5. 连接优化：超时默认 10s、options 可配置（5–120s）；网络失败自动重试 1 次；错误提示细分
+6. E1–E3 隐私项本轮跳过
+
+## 验收清单（v0.2）
+- [ ] popup 顶部「模式一/模式二」标签切换，状态独立
+- [ ] 模式一结果流式逐字渲染；本次 token 用量展示；累计统计可重置
+- [ ] 结果 > 600 字时弹出「在页面查看完整释义」→ 内容页大卡片（可滚动、可复制、可关闭）
+- [ ] 超时默认 10s 可配置；断网自动重试 1 次
+- [ ] 单元测试 + 合规校验通过
