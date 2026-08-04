@@ -41,8 +41,6 @@
     detailTags: $('detailTags'),
     termInput: $('termInput'),
     statusText: $('m1-status-text'),
-    userBubbleLoading: $('userBubbleLoading'),
-    userBubbleResult: $('userBubbleResult'),
     termText2: $('termText2'),
     resultText: $('resultText'),
     usageLine: $('usageLine'),
@@ -157,11 +155,6 @@
   }
 
   // ---------- 解释模式（非专业/专业） ----------
-  function truncateTerm(text) {
-    var s = String(text || '').trim();
-    return s.length > 80 ? s.slice(0, 80) + '…' : s;
-  }
-
   function applyExplainMode(mode) {
     var isProfessional = mode === 'professional';
     els.modeCasual.checked = !isProfessional;
@@ -216,9 +209,6 @@
         return;
       }
       showState('mode1', 'loading');
-      var termDisplay = truncateTerm(term);
-      els.userBubbleLoading.textContent = termDisplay;
-      els.userBubbleResult.textContent = termDisplay;
       els.streamArea.textContent = '正在思考…';
 
       var streamed = '';

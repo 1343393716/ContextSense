@@ -287,15 +287,6 @@ body {
   word-break: break-word;
 }
 
-.chat-user {
-  align-self: flex-end;
-  max-width: 85%;
-  background: var(--primary-grad);
-  color: #fff;
-  border-bottom-right-radius: 5px;
-  white-space: pre-wrap;
-}
-
 .chat-ai {
   background: var(--card);
   border: 1px solid var(--border);
