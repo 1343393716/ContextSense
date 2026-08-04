@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Fake AI Web（立即渲染）</title>
+</head>
+<body>
+  <div id="app">
+    <textarea id="input" placeholder="给 DeepSeek 发送消息"></textarea>
+    <button id="send" aria-label="发送">发送</button>
+  </div>
+  <script>
+    window.__sent = 0;
+    window.__inputFired = 0;
+    document.getElementById('send').addEventListener('click', function () { window.__sent += 1; });
+    document.getElementById('input').addEventListener('input', function () { window.__inputFired += 1; });
+  </script>
+</body>
+</html>

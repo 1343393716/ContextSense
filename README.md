@@ -34,10 +34,13 @@ docker compose -f dev/compose.yaml exec dev npm run fetch:readability  # 获取 
 docker compose -f dev/compose.yaml exec dev npm run icons     # 生成图标
 ```
 
-可选 E2E（真实 Chromium 加载扩展，镜像较大）：
+浏览器 E2E（真实浏览器加载扩展）：
 
 ```bash
+# 容器方案（Playwright 官方镜像，约 1.6GB，拉取前需用户确认）
 docker compose -f dev/compose.yaml --profile e2e run --rm e2e sh
+# 宿主机方案（macOS 回退：需本机 Chrome，playwright-core 装到 /tmp，不入仓库）
+npm run test:e2e:local
 ```
 
 ## 安装到 Chrome

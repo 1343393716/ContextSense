@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Fake AI Web（SPA 延迟渲染）</title>
+</head>
+<body>
+  <div id="app"><p>加载中…</p></div>
+  <script>
+    window.__sent = 0;
+    window.__inputFired = 0;
+    setTimeout(function () {
+      document.getElementById('app').innerHTML =
+        '<textarea id="input" placeholder="发送消息给 Kimi"></textarea>' +
+        '<button id="send" aria-label="发送">发送</button>';
+      document.getElementById('send').addEventListener('click', function () { window.__sent += 1; });
+      document.getElementById('input').addEventListener('input', function () { window.__inputFired += 1; });
+    }, 2500);
+  </script>
+</body>
+</html>
