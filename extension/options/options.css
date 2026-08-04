@@ -137,4 +137,31 @@ button { font-family: inherit; }
 
 .status.error { color: var(--danger); }
 
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.stat-item {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  text-align: center;
+}
+
+.stat-item span {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.stat-item strong {
+  font-size: 16px;
+  color: var(--text);
+}
+
 .hidden { display: none; }

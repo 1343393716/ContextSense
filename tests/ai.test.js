@@ -135,3 +135,172 @@ test('响应 200 但非 JSON -> parse 友好提示', async () => {
     (err) => err.code === 'parse' && err.message.includes('JSON')
   );
 });
+
+// ================= v0.2：流式调用与 token 统计 =================
+
+function sse(obj) {
+  return 'data: ' + JSON.stringify(obj) + '\n\n';
+}
+
+function sseStream(chunks, signal) {
+  return new ReadableStream({
+    start(controller) {
+      if (signal) {
+        signal.addEventListener('abort', function () {
+          controller.error(new DOMException('The operation was aborted.', 'AbortError'));
+        });
+      }
+      for (const c of chunks) controller.enqueue(new TextEncoder().encode(c));
+      controller.close();
+    }
+  });
+}
+
+function streamResponse(chunks, status = 200, signal) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    body: sseStream(chunks, signal),
+    text: async () => JSON.stringify({ error: { message: 'err' } }),
+    json: async () => ({})
+  };
+}
+
+test('callAIStream：逐段累积内容并回调 onChunk，[DONE] 结束', async () => {
+  const chunks = [
+    sse({ choices: [{ delta: { content: 'MCP ' } }] }),
+    sse({ choices: [{ delta: { content: '全称是 ' } }] }),
+    sse({ choices: [{ delta: { content: 'Model Context Protocol' } }] }),
+    'data: [DONE]\n\n'
+  ];
+  const deltas = [];
+  const result = await AI.callAIStream(
+    Object.assign({}, BASE, { fetchImpl: async () => streamResponse(chunks) }),
+    (d) => deltas.push(d)
+  );
+  assert.equal(result.content, 'MCP 全称是 Model Context Protocol');
+  assert.deepEqual(deltas, ['MCP ', '全称是 ', 'Model Context Protocol']);
+});
+
+test('callAIStream：从末尾 usage 块提取 token 用量', async () => {
+  const chunks = [
+    sse({ choices: [{ delta: { content: 'ok' } }] }),
+    sse({ choices: [], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }),
+    'data: [DONE]\n\n'
+  ];
+  const result = await AI.callAIStream(Object.assign({}, BASE, { fetchImpl: async () => streamResponse(chunks) }));
+  assert.deepEqual(result.usage, { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 });
+});
+
+test('callAIStream：HTTP 401 -> unauthorized（不进入流解析）', async () => {
+  await assert.rejects(
+    () => AI.callAIStream(Object.assign({}, BASE, { fetchImpl: async () => streamResponse([], 401) })),
+    (err) => err.code === 'unauthorized'
+  );
+});
+
+test('callAIStream：网络失败自动重试 3 次后成功', async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    if (calls <= 3) throw new TypeError('ECONNREFUSED');
+    return streamResponse([sse({ choices: [{ delta: { content: '重试成功' } }] }), 'data: [DONE]\n\n']);
+  };
+  const result = await AI.callAIStream(Object.assign({}, BASE, { fetchImpl }));
+  assert.equal(result.content, '重试成功');
+  assert.equal(calls, 4);
+});
+
+test('callAIStream：重试 3 次后仍网络失败 -> network', async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    throw new TypeError('ECONNREFUSED');
+  };
+  await assert.rejects(
+    () => AI.callAIStream(Object.assign({}, BASE, { fetchImpl })),
+    (err) => err.code === 'network' && calls === 4
+  );
+});
+
+test('callAIStream：流中无数据超时 -> timeout', async () => {
+  // 永不结束的流：只有 abort 才会触发错误
+  const stalledStream = (signal) => new ReadableStream({
+    start(controller) {
+      signal.addEventListener('abort', function () {
+        controller.error(new DOMException('aborted', 'AbortError'));
+      });
+    }
+  });
+  const fetchImpl = async (url, opts) => ({
+    ok: true,
+    status: 200,
+    body: stalledStream(opts.signal),
+    text: async () => '',
+    json: async () => ({})
+  });
+  await assert.rejects(
+    () => AI.callAIStream(Object.assign({}, BASE, { fetchImpl, timeoutMs: 60 })),
+    (err) => err.code === 'timeout' && err.message.includes('超时')
+  );
+});
+
+test('callAIStream：网关无流式 body 时降级整体 JSON', async () => {
+  const fetchImpl = async () => ({
+    ok: true,
+    status: 200,
+    body: null,
+    json: async () => ({ choices: [{ message: { content: '整体返回' } }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }),
+    text: async () => ''
+  });
+  const deltas = [];
+  const result = await AI.callAIStream(Object.assign({}, BASE, { fetchImpl }), (d) => deltas.push(d));
+  assert.equal(result.content, '整体返回');
+  assert.equal(result.usage.total_tokens, 2);
+  assert.deepEqual(deltas, ['整体返回']);
+});
+
+test('normalizeUsage：补全 total_tokens，空值返回 null', () => {
+  assert.deepEqual(AI.normalizeUsage({ prompt_tokens: 3, completion_tokens: 7 }), { prompt_tokens: 3, completion_tokens: 7, total_tokens: 10 });
+  assert.equal(AI.normalizeUsage(null), null);
+});
+
+test('accumulateUsage：累计相加且容错空值', () => {
+  const cur = { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 };
+  const next = AI.accumulateUsage(cur, { prompt_tokens: 5, completion_tokens: 3, total_tokens: 8 });
+  assert.deepEqual(next, { prompt_tokens: 15, completion_tokens: 5, total_tokens: 20 });
+  assert.deepEqual(AI.accumulateUsage(null, null), { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 });
+});
+
+test('handleSSELine：忽略非 JSON 与 [DONE] 行', () => {
+  const state = { content: '', usage: null, onChunk: null };
+  AI.handleSSELine('data: ping', state);
+  AI.handleSSELine('data: [DONE]', state);
+  AI.handleSSELine('not a data line', state);
+  assert.equal(state.content, '');
+  assert.equal(state.usage, null);
+});
+
+test('callAIStream：网络失败触发 onRetry 回调后成功', async () => {
+  let calls = 0;
+  let retried = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    if (calls <= 3) throw new TypeError('ECONNRESET');
+    return streamResponse([sse({ choices: [{ delta: { content: 'ok' } }] }), 'data: [DONE]\n\n']);
+  };
+  const result = await AI.callAIStream(Object.assign({}, BASE, {
+    fetchImpl,
+    onRetry: function (attempt) { retried = attempt; }
+  }));
+  assert.equal(result.content, 'ok');
+  assert.equal(retried, 3);
+});
+
+test('callAIStream：重试仍失败时错误文案包含已重试次数', async () => {
+  const fetchImpl = async () => { throw new TypeError('ECONNRESET'); };
+  await assert.rejects(
+    () => AI.callAIStream(Object.assign({}, BASE, { fetchImpl })),
+    (err) => err.code === 'network' && err.message.includes('已自动重试 3 次')
+  );
+});

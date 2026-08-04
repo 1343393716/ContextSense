@@ -35,12 +35,29 @@
         <option value="moonshot-v1-8k"></option>
       </datalist>
 
+      <label for="timeoutSeconds">超时时间（秒）</label>
+      <input type="number" id="timeoutSeconds" min="5" max="120" step="1" value="10" />
+      <small>网络请求无数据返回的等待上限，默认 10 秒；网络失败会自动重试 1 次。</small>
+
       <div class="btn-row">
         <button id="btn-save" class="primary" type="button">保存</button>
         <button id="btn-test" class="secondary" type="button">测试连接</button>
         <button id="btn-clear" class="danger" type="button">清除配置</button>
       </div>
       <p id="status" class="status" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>累计 Token 统计</h2>
+      <p class="desc">API 直连模式下累计消耗的 token 数（仅保存在本机 chrome.storage.local）。</p>
+      <div class="stat-grid">
+        <div class="stat-item"><span>累计输入</span><strong id="statPrompt">0</strong></div>
+        <div class="stat-item"><span>累计输出</span><strong id="statCompletion">0</strong></div>
+        <div class="stat-item"><span>累计合计</span><strong id="statTotal">0</strong></div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-reset-tokens" class="danger" type="button">重置累计统计</button>
+      </div>
     </section>
 
     <section class="card">

@@ -64,20 +64,137 @@
     return result;
   }
 
+  // ---------- 页面大卡片（完整释义展示，v0.2） ----------
+  function showLargeCard(text, term) {
+    // 防叠加：重复打开前先移除已有卡片
+    var existing = document.querySelector('[data-contextsense-card]');
+    if (existing && existing.remove) existing.remove();
+
+    var overlay = document.createElement('div');
+    overlay.setAttribute('data-contextsense-card', 'true');
+    var os = overlay.style;
+    os.position = 'fixed';
+    os.inset = '0';
+    os.zIndex = '2147483646';
+    os.background = 'rgba(15, 23, 42, 0.55)';
+    os.display = 'flex';
+    os.alignItems = 'center';
+    os.justifyContent = 'center';
+    os.padding = '24px';
+
+    var card = document.createElement('div');
+    var cs = card.style;
+    cs.maxWidth = '720px';
+    cs.width = '100%';
+    cs.maxHeight = '82vh';
+    cs.overflow = 'auto';
+    cs.background = '#ffffff';
+    cs.borderRadius = '12px';
+    cs.padding = '20px 24px';
+    cs.boxShadow = '0 12px 40px rgba(0, 0, 0, 0.3)';
+    cs.fontFamily = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+    cs.color = '#0f172a';
+
+    var title = document.createElement('div');
+    title.textContent = '「' + (term || '术语') + '」完整释义';
+    title.style.fontSize = '15px';
+    title.style.fontWeight = '700';
+    title.style.marginBottom = '10px';
+
+    var body = document.createElement('div');
+    body.textContent = text;
+    body.style.fontSize = '14px';
+    body.style.lineHeight = '1.8';
+    body.style.whiteSpace = 'pre-wrap';
+    body.style.wordBreak = 'break-word';
+
+    function makeButton(label) {
+      var btn = document.createElement('button');
+      btn.textContent = label;
+      var bs = btn.style;
+      bs.padding = '6px 14px';
+      bs.border = '1px solid #e2e8f0';
+      bs.borderRadius = '8px';
+      bs.background = '#ffffff';
+      bs.color = '#0f172a';
+      bs.fontSize = '13px';
+      bs.cursor = 'pointer';
+      btn.addEventListener('mouseenter', function () { btn.style.background = '#f1f5f9'; });
+      btn.addEventListener('mouseleave', function () { btn.style.background = '#ffffff'; });
+      return btn;
+    }
+
+    var actions = document.createElement('div');
+    actions.style.marginTop = '16px';
+    actions.style.display = 'flex';
+    actions.style.gap = '8px';
+    var copyBtn = makeButton('复制');
+    var closeBtn = makeButton('关闭');
+    actions.appendChild(copyBtn);
+    actions.appendChild(closeBtn);
+
+    card.appendChild(title);
+    card.appendChild(body);
+    card.appendChild(actions);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+
+    function remove() {
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') remove();
+    }
+    document.addEventListener('keydown', onKey);
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) remove();
+    });
+    card.addEventListener('click', function (e) { e.stopPropagation(); });
+    closeBtn.addEventListener('click', remove);
+    copyBtn.addEventListener('click', function () {
+      navigator.clipboard.writeText(text).then(function () {
+        copyBtn.textContent = '已复制 ✓';
+        setTimeout(function () { copyBtn.textContent = '复制'; }, 1200);
+      }).catch(function () {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          copyBtn.textContent = '已复制 ✓';
+        } catch (e) { /* ignore */ }
+        ta.remove();
+      });
+    });
+  }
+
   // ---------- 消息通道 ----------
   chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
-    if (!message || message.type !== 'GET_CONTEXT') return;
-    try {
-      var selection = readSelection() || lastSelection;
-      sendResponse({
-        ok: true,
-        selection: selection,
-        context: getContext(),
-        pageUrl: location.href,
-        pageTitle: document.title
-      });
-    } catch (err) {
-      sendResponse({ ok: false, error: String((err && err.message) || err) });
+    if (!message) return;
+    if (message.type === 'GET_CONTEXT') {
+      try {
+        var selection = readSelection() || lastSelection;
+        sendResponse({
+          ok: true,
+          selection: selection,
+          context: getContext(),
+          pageUrl: location.href,
+          pageTitle: document.title
+        });
+      } catch (err) {
+        sendResponse({ ok: false, error: String((err && err.message) || err) });
+      }
+      return;
+    }
+    if (message.type === 'SHOW_ANSWER') {
+      try {
+        showLargeCard(message.text, message.term);
+        sendResponse({ ok: true });
+      } catch (err) {
+        sendResponse({ ok: false, error: String((err && err.message) || err) });
+      }
     }
   });
 })();
