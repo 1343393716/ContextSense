@@ -80,8 +80,22 @@ body {
 .explain-mode {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   padding: 8px 12px 0;
+}
+
+.explain-mode-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.explain-mode-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--card);
 }
 
 .explain-mode-item { position: relative; }
@@ -94,23 +108,30 @@ body {
 
 .explain-mode-item span {
   display: inline-block;
-  padding: 3px 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  padding: 4px 14px;
   font-size: 12px;
   color: var(--muted);
   cursor: pointer;
   user-select: none;
+  transition: background 0.15s, color 0.15s;
+}
+
+.explain-mode-item + .explain-mode-item span {
+  border-left: 1px solid var(--border);
+}
+
+.explain-mode-item span:hover {
+  color: var(--text);
 }
 
 .explain-mode-item input:checked + span {
   background: var(--primary-dark);
-  border-color: var(--primary-dark);
   color: #fff;
 }
 
 .explain-mode-hint {
-  margin: 0 0 0 auto;
+  margin: 4px 0 0;
+  padding: 0 12px;
   font-size: 11px;
   color: var(--muted);
 }
