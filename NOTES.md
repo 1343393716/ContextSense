@@ -102,3 +102,10 @@
   3. 页面控制台执行 `typeof window.ContextMD`，应为 `object`
   4. 重测 H1–H9
 - 失败截图归档：tests/screenshots/h1-raw-md.png
+
+### 复测结论（2026-08-04 第二轮）
+
+- 重载扩展 + 强刷页面后：H1–H4 / H6 / H7 / H9 `✅ 通过`，H5 / H8 `⚪ 未测`（单测已覆盖：链接安全属性、
+  HTML 转义防 XSS）。根因确认为旧版 content-script 未更新。
+- 注意：content-script 运行在**隔离世界**，页面主世界控制台 `typeof window.ContextMD` 恒为
+  `undefined`，不能作为加载判断依据；以行为表现（Markdown 是否渲染）为准。
