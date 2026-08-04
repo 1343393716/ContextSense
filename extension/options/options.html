@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>ContextSense 设置</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>ContextSense 设置</h1>
+
+    <section class="card">
+      <h2>模式一：API 直连</h2>
+      <p class="desc">配置任意 OpenAI 兼容接口，选词后由扩展直连 AI 获取释义。</p>
+
+      <label for="apiKey">API Key</label>
+      <div class="key-row">
+        <input type="password" id="apiKey" placeholder="sk-..." autocomplete="off" spellcheck="false" />
+        <button id="btn-toggle-key" type="button">显示</button>
+      </div>
+
+      <label for="baseUrl">Base URL</label>
+      <input type="url" id="baseUrl" placeholder="https://api.deepseek.com" spellcheck="false" />
+      <small>OpenAI 兼容接口地址，可自定义任意 Base URL（如 https://api.openai.com）。</small>
+
+      <label for="model">模型</label>
+      <input type="text" id="model" list="model-list" placeholder="deepseek-chat" spellcheck="false" />
+      <datalist id="model-list">
+        <option value="deepseek-chat"></option>
+        <option value="deepseek-reasoner"></option>
+        <option value="gpt-4o-mini"></option>
+        <option value="gpt-4o"></option>
+        <option value="qwen-plus"></option>
+        <option value="glm-4-flash"></option>
+        <option value="moonshot-v1-8k"></option>
+      </datalist>
+
+      <div class="btn-row">
+        <button id="btn-save" class="primary" type="button">保存</button>
+        <button id="btn-test" class="secondary" type="button">测试连接</button>
+        <button id="btn-clear" class="danger" type="button">清除配置</button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>模式二：AI 网页版（免费试用）</h2>
+      <p class="desc">选择免费试用的 AI 网页版。扩展只负责打开页面并填入问题、高亮发送按钮，发送动作由你手动完成。</p>
+
+      <label for="webTarget">默认网页版</label>
+      <select id="webTarget">
+        <option value="deepseek">DeepSeek（chat.deepseek.com）</option>
+        <option value="qwen">通义千问 Qwen（chat.qwen.ai）</option>
+        <option value="doubao">豆包（doubao.com/chat）</option>
+        <option value="kimi">Kimi（kimi.moonshot.cn）</option>
+        <option value="custom">自定义网址</option>
+      </select>
+
+      <div id="row-custom-url" class="hidden">
+        <label for="webTargetUrl">自定义网址</label>
+        <input type="url" id="webTargetUrl" placeholder="https://..." spellcheck="false" />
+      </div>
+    </section>
+  </main>
+
+  <script src="../libs/ai.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

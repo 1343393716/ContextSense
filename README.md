@@ -1,0 +1,57 @@
+# ContextSense — 上下文感知的 AI 术语解释器（Chrome 扩展）
+
+选中网页上的专业术语，扩展自动提取当前文章正文作为语境，调用 AI（模式一：API 直连）或
+AI 网页版（模式二：半自动辅助）给出该术语在**当前语境**下的精确释义。
+
+## 目录结构
+
+```text
+extension/            Chrome 扩展源码（Manifest V3，原生 JS，无构建工具）
+├── manifest.json
+├── background.js     Service Worker：模式二（打开 AI 网页版 + 注入填充脚本）
+├── content-script.js 选词监听、DOM 公开文本提取、响应 popup 消息
+├── popup/            弹窗（选词展示、模式一调用、结果卡片、模式二粘贴）
+├── options/          设置页（API Key / Base URL / 模型 / AI 网页版选择）
+├── libs/
+│   ├── readability.js 官方 Readability.js（MIT，容器内脚本获取）
+│   ├── ai.js         AI 调用封装 + 错误分类（popup/options 共用）
+│   └── extractor.js  正文提取（可单测，Readability 优先，语义化标签降级）
+└── icons/            16/48/128 PNG（脚本生成）
+dev/                  Docker 开发环境（compose + 校验/获取脚本）
+tests/                单元测试（node --test）
+```
+
+## 本地开发（Docker 优先）
+
+```bash
+# 启动开发容器（首次会自动 build 镜像）
+docker compose -f dev/compose.yaml up -d dev
+
+# 在容器内执行（全部命令走容器）
+docker compose -f dev/compose.yaml exec dev npm test          # 单元测试
+docker compose -f dev/compose.yaml exec dev npm run check     # 合规静态校验
+docker compose -f dev/compose.yaml exec dev npm run fetch:readability  # 获取 Readability.js
+docker compose -f dev/compose.yaml exec dev npm run icons     # 生成图标
+```
+
+可选 E2E（真实 Chromium 加载扩展，镜像较大）：
+
+```bash
+docker compose -f dev/compose.yaml --profile e2e run --rm e2e sh
+```
+
+## 安装到 Chrome
+
+1. 打开 `chrome://extensions`，开启「开发者模式」。
+2. 点击「加载已解压的扩展程序」，选择本仓库的 `extension/` 目录。
+3. 打开设置页填入 API Key（模式一）或直接使用「免费试用」（模式二）。
+
+## 隐私与合规
+
+- 仅读取当前页面 `document.body` 的公开文本；不访问 Cookie、本地存储、输入框内容。
+- API Key 仅保存在 `chrome.storage.sync`，不上传任何服务器。
+- 模式二只填充输入框并高亮发送按钮，**不自动点击发送**，避免触发风控。
+
+## 规格书
+
+详见《项目规格书：上下文感知的 AI 术语解释器（Chrome 扩展）.md》与 `NOTES.md`。

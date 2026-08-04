@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>ContextSense</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>ContextSense</h1>
+    <button id="btn-settings" class="icon-btn" type="button" title="设置" aria-label="打开设置">⚙</button>
+  </header>
+
+  <main id="view">
+    <!-- 默认态：未选中术语 -->
+    <section id="state-idle" class="state">
+      <p class="hint">先在网页上选中一个专业术语，再点击本扩展查看释义。</p>
+    </section>
+
+    <!-- 选中态 -->
+    <section id="state-selected" class="state hidden">
+      <div class="term-chip" id="termText"></div>
+      <div class="btn-row">
+        <button id="btn-explain" class="primary" type="button">获取解释</button>
+        <button id="btn-trial" class="secondary" type="button">免费试用（AI 网页版）</button>
+      </div>
+    </section>
+
+    <!-- 加载态 -->
+    <section id="state-loading" class="state hidden">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="hint">正在思考…</p>
+    </section>
+
+    <!-- 结果态 -->
+    <section id="state-result" class="state hidden">
+      <div class="result-card"><p id="resultText"></p></div>
+      <div class="btn-row">
+        <button id="btn-copy" class="primary" type="button">复制</button>
+        <button id="btn-again" class="secondary" type="button">重新尝试</button>
+      </div>
+    </section>
+
+    <!-- 异常态 -->
+    <section id="state-error" class="state hidden">
+      <p class="error-text" id="errorText"></p>
+      <div class="btn-row">
+        <button id="btn-retry" class="primary" type="button">重新尝试</button>
+        <button id="btn-goto-settings" class="secondary" type="button">前往设置</button>
+      </div>
+    </section>
+
+    <!-- 模式二：粘贴回答 -->
+    <section id="state-paste" class="state hidden">
+      <p class="hint">已在新标签页打开 AI 网页版并帮您填入问题。请手动点击发送，收到回复后复制内容粘贴到下方：</p>
+      <textarea id="pasteArea" rows="6" placeholder="将 AI 网页版的回答粘贴到这里"></textarea>
+      <div class="btn-row">
+        <button id="btn-paste-show" class="primary" type="button">显示释义</button>
+        <button id="btn-reopen" class="secondary" type="button">重新打开网页版</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span>隐私：仅读取当前页面公开文本</span>
+  </footer>
+
+  <script src="../libs/ai.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
