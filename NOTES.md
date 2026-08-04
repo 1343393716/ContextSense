@@ -109,3 +109,9 @@
   HTML 转义防 XSS）。根因确认为旧版 content-script 未更新。
 - 注意：content-script 运行在**隔离世界**，页面主世界控制台 `typeof window.ContextMD` 恒为
   `undefined`，不能作为加载判断依据；以行为表现（Markdown 是否渲染）为准。
+
+### 补测结论（2026-08-04 第三轮）
+
+- H5 / H8 经临时系统提示词（含虚拟链接 + `<script>` 演示）补测通过：
+  链接可点击且新标签页打开；`<script>` 原样显示为文本、未执行。H1–H9 全部通过。
+- 补测后已撤销 ai.js 的临时提示词改动（git revert e4fcafe），不再包含虚拟链接/脚本格式。
