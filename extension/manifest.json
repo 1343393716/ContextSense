@@ -4,8 +4,15 @@
   "version": "0.1.0",
   "description": "上下文感知的 AI 术语解释器：选中网页术语，结合文章语境给出精准释义。",
   "minimum_chrome_version": "109",
-  "permissions": ["storage", "activeTab", "scripting"],
-  "host_permissions": ["https://*/*"],
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "https://*/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
@@ -24,8 +31,16 @@
   },
   "content_scripts": [
     {
-      "matches": ["http://*/*", "https://*/*"],
-      "js": ["libs/readability.js", "libs/extractor.js", "content-script.js"],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "libs/readability.js",
+        "libs/extractor.js",
+        "libs/popover.js",
+        "content-script.js"
+      ],
       "run_at": "document_idle",
       "all_frames": false
     }

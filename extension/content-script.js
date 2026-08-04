@@ -43,7 +43,18 @@
     if (location.href !== contextUrl) cachedContext = null;
   }
 
-  document.addEventListener('mouseup', captureSelection, { passive: true });
+  document.addEventListener('mouseup', function (e) {
+    captureSelection();
+    if (!popover) return;
+    if (popover.el.contains(e.target)) return; // 浮层内部交互不处理
+    var sel = readSelection();
+    if (!sel) {
+      hidePopover(); // 点击空白清除选区 -> 关闭浮层
+      return;
+    }
+    positionPopover(); // 重选词 -> 重新定位
+    if (sel !== popover.term) requestExplain(); // 选词变化 -> 重新请求
+  }, { passive: true });
   document.addEventListener('keyup', captureSelection, { passive: true });
   window.addEventListener('blur', captureSelection, { passive: true });
   window.addEventListener('popstate', function () { cachedContext = null; }, { passive: true });
@@ -62,6 +73,237 @@
     cachedContext = result;
     contextUrl = location.href;
     return result;
+  }
+
+  // ---------- 右键菜单浮层（v0.3） ----------
+  var POPOVER_WIDTH = 360;
+  var POPOVER_MAX_HEIGHT_RATIO = 0.6;
+  var LONG_RESULT_THRESHOLD = 350;
+  var popover = null;
+  var popoverSeq = 0;
+
+  function getSelectionRect() {
+    try {
+      var sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || !sel.toString().trim()) return null;
+      var rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (!rect || (rect.width === 0 && rect.height === 0)) {
+        var node = sel.anchorNode;
+        if (node && node.getBoundingClientRect) return node.getBoundingClientRect();
+        return null;
+      }
+      return rect;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function createPopover() {
+    var el = document.createElement('div');
+    el.setAttribute('data-contextsense-popover', 'true');
+    var st = el.style;
+    st.position = 'fixed';
+    st.zIndex = '2147483645';
+    st.width = POPOVER_WIDTH + 'px';
+    st.maxWidth = 'calc(100vw - 16px)';
+    st.maxHeight = Math.round(window.innerHeight * POPOVER_MAX_HEIGHT_RATIO) + 'px';
+    st.display = 'flex';
+    st.flexDirection = 'column';
+    st.overflow = 'hidden';
+    st.background = '#ffffff';
+    st.border = '1px solid #e2e8f0';
+    st.borderRadius = '12px';
+    st.boxShadow = '0 8px 30px rgba(0, 0, 0, 0.18)';
+    st.fontFamily = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+    st.color = '#0f172a';
+    st.fontSize = '13px';
+
+    var header = document.createElement('div');
+    header.style.display = 'flex';
+    header.style.alignItems = 'center';
+    header.style.justifyContent = 'space-between';
+    header.style.padding = '8px 12px';
+    header.style.borderBottom = '1px solid #e2e8f0';
+    header.style.flexShrink = '0';
+
+    var title = document.createElement('span');
+    title.textContent = 'ContextSense';
+    title.style.fontWeight = '700';
+    title.style.fontSize = '13px';
+
+    var closeBtn = document.createElement('button');
+    closeBtn.textContent = '✕';
+    var cbs = closeBtn.style;
+    cbs.border = 'none';
+    cbs.background = 'none';
+    cbs.cursor = 'pointer';
+    cbs.color = '#64748b';
+    cbs.fontSize = '14px';
+    cbs.padding = '2px 6px';
+    cbs.borderRadius = '6px';
+    closeBtn.addEventListener('mouseenter', function () { closeBtn.style.background = '#f1f5f9'; });
+    closeBtn.addEventListener('mouseleave', function () { closeBtn.style.background = 'none'; });
+
+    header.appendChild(title);
+    header.appendChild(closeBtn);
+
+    var body = document.createElement('div');
+    body.style.padding = '10px 12px';
+    body.style.overflowY = 'auto';
+    body.style.whiteSpace = 'pre-wrap';
+    body.style.wordBreak = 'break-word';
+    body.style.lineHeight = '1.7';
+    body.style.flex = '1';
+    body.textContent = '正在思考…';
+
+    var usageLine = document.createElement('div');
+    usageLine.style.padding = '0 12px';
+    usageLine.style.fontSize = '11px';
+    usageLine.style.color = '#64748b';
+    usageLine.style.flexShrink = '0';
+
+    function makeActionBtn(label) {
+      var btn = document.createElement('button');
+      btn.textContent = label;
+      var bs = btn.style;
+      bs.padding = '5px 12px';
+      bs.border = '1px solid #e2e8f0';
+      bs.borderRadius = '8px';
+      bs.background = '#ffffff';
+      bs.color = '#0f172a';
+      bs.fontSize = '12px';
+      bs.cursor = 'pointer';
+      bs.flex = '1';
+      btn.addEventListener('mouseenter', function () { btn.style.background = '#f1f5f9'; });
+      btn.addEventListener('mouseleave', function () { btn.style.background = '#ffffff'; });
+      return btn;
+    }
+
+    var copyBtn = makeActionBtn('复制');
+    var fullBtn = makeActionBtn('在页面查看完整释义');
+    var retryBtn = makeActionBtn('重试');
+    var settingsBtn = makeActionBtn('前往设置');
+
+    var actions = document.createElement('div');
+    actions.style.display = 'flex';
+    actions.style.gap = '8px';
+    actions.style.padding = '8px 12px 10px';
+    actions.style.flexShrink = '0';
+    actions.appendChild(copyBtn);
+    actions.appendChild(fullBtn);
+    actions.appendChild(retryBtn);
+    actions.appendChild(settingsBtn);
+
+    el.appendChild(header);
+    el.appendChild(body);
+    el.appendChild(usageLine);
+    el.appendChild(actions);
+    document.body.appendChild(el);
+
+    return {
+      el: el,
+      body: body,
+      usageLine: usageLine,
+      copyBtn: copyBtn,
+      fullBtn: fullBtn,
+      retryBtn: retryBtn,
+      settingsBtn: settingsBtn,
+      closeBtn: closeBtn,
+      term: '',
+      requestId: '',
+      state: 'idle',
+      content: ''
+    };
+  }
+
+  function hidePopover() {
+    if (!popover) return;
+    popover.el.remove();
+    popover = null;
+    document.removeEventListener('keydown', onPopoverKey);
+  }
+
+  function onPopoverKey(e) {
+    if (e.key === 'Escape') hidePopover();
+  }
+
+  function positionPopover() {
+    if (!popover) return;
+    var rect = getSelectionRect();
+    if (!rect) return;
+    var size = {
+      width: POPOVER_WIDTH,
+      height: Math.round(window.innerHeight * POPOVER_MAX_HEIGHT_RATIO)
+    };
+    var pos;
+    if (window.ContextPopover && window.ContextPopover.computePopoverPosition) {
+      pos = window.ContextPopover.computePopoverPosition(
+        rect,
+        { width: window.innerWidth, height: window.innerHeight },
+        size
+      );
+    } else {
+      pos = { top: rect.bottom + 8, left: rect.left, placement: 'below' };
+    }
+    popover.el.style.top = pos.top + 'px';
+    popover.el.style.left = pos.left + 'px';
+  }
+
+  function updatePopoverActions() {
+    var isDone = popover.state === 'done';
+    var isError = popover.state === 'error';
+    var long = popover.state === 'done' && popover.content.length > LONG_RESULT_THRESHOLD;
+    popover.copyBtn.style.display = isDone ? '' : 'none';
+    popover.fullBtn.style.display = long ? '' : 'none';
+    popover.retryBtn.style.display = isError ? '' : 'none';
+    popover.settingsBtn.style.display = isError && popover.body.textContent.indexOf('设置') >= 0 ? '' : 'none';
+  }
+
+  function showPopoverError(message) {
+    if (!popover) return;
+    popover.state = 'error';
+    popover.body.textContent = message;
+    popover.usageLine.textContent = '';
+    updatePopoverActions();
+  }
+
+  function requestExplain() {
+    var sel = readSelection();
+    if (!sel || !popover) return;
+    popover.term = sel;
+    popover.requestId = String(++popoverSeq);
+    popover.state = 'streaming';
+    popover.content = '';
+    popover.body.textContent = '正在思考…';
+    popover.usageLine.textContent = '';
+    updatePopoverActions();
+    var reqId = popover.requestId;
+    chrome.runtime.sendMessage({
+      type: 'POPOVER_EXPLAIN',
+      requestId: reqId,
+      selection: sel,
+      context: getContext()
+    }).catch(function () {
+      if (popover && popover.requestId === reqId) {
+        showPopoverError('无法连接扩展后台，请刷新页面后重试。');
+      }
+    });
+  }
+
+  function copyPopoverContent() {
+    if (!popover || !popover.content) return;
+    navigator.clipboard.writeText(popover.content).catch(function () {
+      var ta = document.createElement('textarea');
+      ta.value = popover.content;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) { /* ignore */ }
+      ta.remove();
+    }).then(function () {
+      var label = popover.copyBtn.textContent;
+      popover.copyBtn.textContent = '已复制 ✓';
+      setTimeout(function () { popover.copyBtn.textContent = label; }, 1200);
+    });
   }
 
   // ---------- 页面大卡片（完整释义展示，v0.2） ----------
@@ -194,6 +436,62 @@
         sendResponse({ ok: true });
       } catch (err) {
         sendResponse({ ok: false, error: String((err && err.message) || err) });
+      }
+      return;
+    }
+    if (message.type === 'SHOW_POPOVER') {
+      try {
+        var current = readSelection();
+        if (!current) {
+          sendResponse({ ok: false, reason: 'no-selection' });
+          return;
+        }
+        if (!popover) {
+          popover = createPopover();
+          popover.closeBtn.addEventListener('click', hidePopover);
+          popover.copyBtn.addEventListener('click', copyPopoverContent);
+          popover.fullBtn.addEventListener('click', function () {
+            showLargeCard(popover.content, popover.term);
+          });
+          popover.retryBtn.addEventListener('click', requestExplain);
+          popover.settingsBtn.addEventListener('click', function () {
+            chrome.runtime.sendMessage({ type: 'OPEN_OPTIONS' });
+          });
+          document.addEventListener('keydown', onPopoverKey);
+        }
+        positionPopover();
+        if (!popover.term || current !== popover.term) requestExplain();
+        sendResponse({ ok: true, selection: current });
+      } catch (err) {
+        sendResponse({ ok: false, error: String((err && err.message) || err) });
+      }
+      return;
+    }
+    if (message.type === 'POPOVER_STREAM') {
+      if (popover && message.requestId === popover.requestId && popover.state === 'streaming') {
+        var prefix = popover.body.textContent === '正在思考…' ? '' : popover.body.textContent;
+        popover.content += message.delta;
+        popover.body.textContent = prefix + message.delta;
+        popover.body.scrollTop = popover.body.scrollHeight;
+      }
+      return;
+    }
+    if (message.type === 'POPOVER_DONE') {
+      if (popover && message.requestId === popover.requestId) {
+        popover.state = 'done';
+        popover.content = message.content;
+        popover.body.textContent = message.content;
+        popover.usageLine.textContent = message.usage
+          ? '本次 token：' + message.usage.total_tokens +
+            '（输入 ' + message.usage.prompt_tokens + ' · 输出 ' + message.usage.completion_tokens + '）'
+          : '';
+        updatePopoverActions();
+      }
+      return;
+    }
+    if (message.type === 'POPOVER_ERROR') {
+      if (popover && message.requestId === popover.requestId) {
+        showPopoverError(message.message);
       }
     }
   });

@@ -4,10 +4,13 @@
  * 职责：
  *   1) 接收 popup 的 OPEN_WEB_ASSIST 消息；
  *   2) 新建标签页打开用户选定的 AI 网页版；
- *   3) 页面加载完成后注入填充脚本（仅填输入框 + 高亮发送按钮）。
+ *   3) 页面加载完成后注入填充脚本（仅填输入框 + 高亮发送按钮）；
+ *   4) 注册右键菜单，接收 content-script 的 POPOVER_EXPLAIN，流式回传释义。
  *
  * 模式二红线：填充脚本严禁自动触发 click，避免触发风控。
  */
+importScripts('libs/ai.js');
+
 (() => {
   'use strict';
 
@@ -16,16 +19,119 @@
   var RETRY_DELAY_MS = 1500;  // 注入间隔
   var pendingJobs = new Map(); // tabId -> { prompt, attempts }
 
+  var POPOVER_MENU_ID = 'contextsense-explain';
+  var DEFAULT_CONFIG = {
+    apiKey: '',
+    baseUrl: 'https://api.deepseek.com',
+    model: 'deepseek-chat',
+    timeoutSeconds: 10
+  };
+
   // popup -> background：打开 AI 网页版并半自动填充
   chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
-    if (!message || message.type !== 'OPEN_WEB_ASSIST') return;
-    openWebAssist(message.url, message.prompt)
-      .then(function () { sendResponse({ ok: true }); })
-      .catch(function (err) {
-        sendResponse({ ok: false, error: String((err && err.message) || err) });
-      });
-    return true; // 异步响应
+    if (!message) return;
+    if (message.type === 'OPEN_WEB_ASSIST') {
+      openWebAssist(message.url, message.prompt)
+        .then(function () { sendResponse({ ok: true }); })
+        .catch(function (err) {
+          sendResponse({ ok: false, error: String((err && err.message) || err) });
+        });
+      return true; // 异步响应
+    }
+    if (message.type === 'POPOVER_EXPLAIN') {
+      // content-script -> background：请求流式释义（长连接由 POPOVER_* 消息回传）
+      var tabId = (sender.tab && sender.tab.id) || message.tabId;
+      if (tabId) handlePopoverExplain(tabId, message);
+      sendResponse({ ok: true });
+      return false;
+    }
+    if (message.type === 'OPEN_OPTIONS') {
+      chrome.runtime.openOptionsPage();
+      sendResponse({ ok: true });
+    }
   });
+
+  // ---------- 右键菜单（v0.3） ----------
+  chrome.runtime.onInstalled.addListener(function () {
+    try {
+      chrome.contextMenus.create({
+        id: POPOVER_MENU_ID,
+        title: 'ContextSense 解释该术语',
+        contexts: ['selection']
+      });
+    } catch (err) {
+      // 菜单已存在时忽略
+    }
+  });
+
+  chrome.contextMenus.onClicked.addListener(function (info, tab) {
+    if (!info || info.menuItemId !== POPOVER_MENU_ID || !tab || !tab.id) return;
+    ensurePopover(tab.id);
+  });
+
+  // 老页面未注入 content-script 时补注入后重试
+  function ensurePopover(tabId) {
+    chrome.tabs.sendMessage(tabId, { type: 'SHOW_POPOVER' }).catch(function () {
+      return chrome.scripting.executeScript({
+        target: { tabId: tabId },
+        files: ['libs/readability.js', 'libs/extractor.js', 'libs/popover.js', 'content-script.js']
+      }).then(function () {
+        return chrome.tabs.sendMessage(tabId, { type: 'SHOW_POPOVER' });
+      });
+    });
+  }
+
+  // 流式中继：POPOVER_EXPLAIN -> AI.callAIStream -> POPOVER_STREAM / POPOVER_DONE / POPOVER_ERROR
+  function handlePopoverExplain(tabId, message) {
+    return chrome.storage.sync.get(DEFAULT_CONFIG).then(function (config) {
+      if (!config.apiKey) {
+        return chrome.tabs.sendMessage(tabId, {
+          type: 'POPOVER_ERROR',
+          requestId: message.requestId,
+          message: '尚未配置 API Key，请前往设置页填写。'
+        });
+      }
+      return AI.callAIStream({
+        apiKey: config.apiKey,
+        baseUrl: config.baseUrl,
+        model: config.model,
+        term: message.selection,
+        context: message.context,
+        timeoutMs: (Number(config.timeoutSeconds) || 10) * 1000
+      }, function (delta) {
+        chrome.tabs.sendMessage(tabId, {
+          type: 'POPOVER_STREAM',
+          requestId: message.requestId,
+          delta: delta
+        });
+      }).then(function (result) {
+        return accumulateTokens(result.usage).then(function () {
+          return chrome.tabs.sendMessage(tabId, {
+            type: 'POPOVER_DONE',
+            requestId: message.requestId,
+            content: result.content,
+            usage: result.usage
+          });
+        });
+      }).catch(function (err) {
+        return chrome.tabs.sendMessage(tabId, {
+          type: 'POPOVER_ERROR',
+          requestId: message.requestId,
+          message: (err && err.message) || '出错了，请重试。'
+        });
+      });
+    });
+  }
+
+  function accumulateTokens(usage) {
+    if (!usage) return Promise.resolve();
+    return chrome.storage.local
+      .get({ tokenStats: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } })
+      .then(function (data) {
+        var next = AI.accumulateUsage(data.tokenStats, usage);
+        return chrome.storage.local.set({ tokenStats: next });
+      });
+  }
 
   function openWebAssist(url, prompt) {
     var target = (typeof url === 'string' && /^https:\/\//i.test(url)) ? url : DEFAULT_WEB_URL;
