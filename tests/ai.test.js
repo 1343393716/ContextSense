@@ -123,6 +123,38 @@ test('buildMessages：包含 system 角色与术语/上下文', () => {
   assert.ok(messages[1].content.includes('LLM 是近年热点。'));
 });
 
+test('systemPrompt：专业模式为四段式详解', () => {
+  const p = AI.systemPrompt('professional');
+  assert.ok(p.includes('四个方面'));
+  assert.ok(p.includes('400 字'));
+  assert.ok(p.includes('全称与中文名'));
+});
+
+test('systemPrompt：默认/非专业模式通俗简短', () => {
+  const p = AI.systemPrompt('casual');
+  assert.ok(p.includes('200 字'));
+  assert.ok(p.includes('通俗'));
+  assert.ok(!p.includes('四个方面'));
+  assert.equal(AI.systemPrompt(), AI.systemPrompt('casual'));
+});
+
+test('buildMessages：按模式选择系统提示词', () => {
+  const casual = AI.buildMessages('MCP', { title: 't', excerpt: 'e' }, 'casual');
+  const professional = AI.buildMessages('MCP', { title: 't', excerpt: 'e' }, 'professional');
+  assert.equal(casual[0].content, AI.systemPrompt('casual'));
+  assert.equal(professional[0].content, AI.systemPrompt('professional'));
+});
+
+test('callAIStream：请求体携带所选模式的系统提示词', async () => {
+  let captured = null;
+  const fetchImpl = async (url, opts) => {
+    captured = JSON.parse(opts.body);
+    return streamResponse([sse({ choices: [{ delta: { content: 'ok' } }] }), 'data: [DONE]\n\n']);
+  };
+  await AI.callAIStream(Object.assign({}, BASE, { mode: 'professional', fetchImpl }), () => {});
+  assert.equal(captured.messages[0].content, AI.systemPrompt('professional'));
+});
+
 test('buildUserPrompt：无上下文时也能生成', () => {
   const prompt = AI.buildUserPrompt('MCP', null);
   assert.ok(prompt.includes('MCP'));
