@@ -17,6 +17,7 @@
     baseUrl: 'https://api.deepseek.com',
     model: 'deepseek-chat',
     timeoutSeconds: 10,
+    explainMode: 'casual',
     webTarget: { name: 'deepseek', url: 'https://chat.deepseek.com/' }
   };
   var LONG_RESULT_THRESHOLD = 350; // 释义超过该长度时提供「在页面查看完整释义」
@@ -35,6 +36,9 @@
     tabMode2: $('tab-mode2'),
     paneMode1: $('pane-mode1'),
     paneMode2: $('pane-mode2'),
+    modeCasual: $('mode-casual'),
+    modeProfessional: $('mode-professional'),
+    modeHint: $('modeHint'),
     termText1: $('termText1'),
     termText2: $('termText2'),
     resultText: $('resultText'),
@@ -139,15 +143,42 @@
     return requestContext(tabId).catch(function () {
       return chrome.scripting.executeScript({
         target: { tabId: tabId },
-        files: ['libs/readability.js', 'libs/extractor.js', 'content-script.js']
+        files: ['libs/readability.js', 'libs/extractor.js', 'libs/popover.js', 'libs/md.js', 'content-script.js']
       }).then(function () {
         return requestContext(tabId);
       });
     });
   }
 
+  // ---------- 解释模式（非专业/专业） ----------
+  var MODE_HINTS = {
+    casual: '通俗简短，适合非技术/学术文档，节省 token',
+    professional: '四段式详解（全称 / 含义 / 示例 / 补充）'
+  };
+
+  function applyExplainMode(mode) {
+    var isProfessional = mode === 'professional';
+    els.modeCasual.checked = !isProfessional;
+    els.modeProfessional.checked = isProfessional;
+    els.modeHint.textContent = isProfessional ? MODE_HINTS.professional : MODE_HINTS.casual;
+  }
+
+  function bindExplainMode() {
+    [els.modeCasual, els.modeProfessional].forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        if (!radio.checked) return;
+        applyExplainMode(radio.value);
+        chrome.storage.sync.set({ explainMode: radio.value });
+      });
+    });
+  }
+
   // ---------- 初始化 ----------
   function init() {
+    bindExplainMode();
+    chrome.storage.sync.get(DEFAULT_CONFIG).then(function (config) {
+      applyExplainMode(config.explainMode);
+    });
     return chrome.tabs.query({ active: true, currentWindow: true }).then(function (tabs) {
       var tab = tabs && tabs[0];
       activeTab = tab;
@@ -186,6 +217,7 @@
         apiKey: config.apiKey,
         baseUrl: config.baseUrl,
         model: config.model,
+        mode: config.explainMode,
         term: pageContext.selection,
         context: pageContext.context,
         timeoutMs: (Number(config.timeoutSeconds) || 10) * 1000,

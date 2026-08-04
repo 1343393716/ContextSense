@@ -115,3 +115,26 @@
 - H5 / H8 经临时系统提示词（含虚拟链接 + `<script>` 演示）补测通过：
   链接可点击且新标签页打开；`<script>` 原样显示为文本、未执行。H1–H9 全部通过。
 - 补测后已撤销 ai.js 的临时提示词改动（git revert e4fcafe），不再包含虚拟链接/脚本格式。
+
+## v0.5 需求（2026-08-04 已确认，分支 feat/output-mode-toggle）
+
+### 已确认决策
+1. 方案：**按钮切换「非专业 / 专业」两种解释模式**（不采用模型自主判断，避免额外 token 开销）
+2. 默认模式：**非专业**（casual，通俗简短 ≤200 字，不强制四段式）
+3. 专业模式：保持现状（四段式详解：全称/含义/示例/补充，≤400 字）
+4. 右键浮层共用同一配置（storage.sync.explainMode）
+5. 非专业模式要求：不强制格式、200 字以内、通俗口语化、可给简短示例/类比
+
+### 实现要点
+- libs/ai.js：systemPrompt(mode) / buildMessages(term, context, mode)；callAIStream 默认 casual
+- popup：模式一顶部「非专业/专业」分段切换，change 时写入 storage.sync，新请求生效
+- options：模式一卡片新增「解释模式」下拉，load/save/clear 同步
+- background：POPOVER_EXPLAIN 读取 config.explainMode 透传给 callAIStream
+- 顺带修复：ensureContentScript 兜底注入列表补齐 libs/md.js、libs/popover.js
+  （此前缺 md.js 导致「扩展更新后未刷新页面」场景下经弹窗兜底注入时 Markdown 不渲染，
+  与 H1–H7 首测失败现象吻合）
+
+### v0.5 冒烟测试（2026-08-04）
+
+- I1–I6 全部 `✅ 通过`（非专业/专业切换、长度与格式、持久化、浮层共用、设置页同步）。
+- 用户反馈（I1）：切换按钮「样式有点丑」→ 已优化为分段式控件（label + 拼接按钮 + 说明文字独立一行）。

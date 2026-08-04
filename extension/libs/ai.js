@@ -32,12 +32,18 @@
     return String(baseUrl || '').trim().replace(/\/+$/, '');
   }
 
-  function systemPrompt() {
-    return '你是一个专业术语解释助手。用户会提供一段文章背景和一个专业术语（可能是缩写）。' +
-      '请结合文章背景，从以下四个方面解释该术语在此语境下的含义：' +
-      '1) 全称与中文名（如为缩写）；2) 在当前语境中的具体含义（紧扣文章内容，不要照搬词典）；' +
-      '3) 一个贴近文章的示例；4) 一句话补充说明或相关概念。' +
-      '要求：用中文回答；整体控制在 400 字以内；直接输出，不要复述问题。';
+  function systemPrompt(mode) {
+    if (mode === 'professional') {
+      return '你是一个专业术语解释助手。用户会提供一段文章背景和一个专业术语（可能是缩写）。' +
+        '请结合文章背景，从以下四个方面解释该术语在此语境下的含义：' +
+        '1) 全称与中文名（如为缩写）；2) 在当前语境中的具体含义（紧扣文章内容，不要照搬词典）；' +
+        '3) 一个贴近文章的示例；4) 一句话补充说明或相关概念。' +
+        '要求：用中文回答；整体控制在 400 字以内；直接输出，不要复述问题。';
+    }
+    return '你是一个通俗易懂的术语解释助手。用户会提供一段文章背景和一个专业术语（可能是缩写）。' +
+      '请用日常口语向非专业读者解释该术语在此语境下的意思，不要求固定格式，怎么好懂怎么写；' +
+      '可以给一个简短示例或类比，但不要罗列章节，尽量少用术语。' +
+      '要求：用中文回答；整体控制在 200 字以内；直接输出，不要复述问题。';
   }
 
   function buildUserPrompt(term, context) {
@@ -48,9 +54,9 @@
       '\n\n文章背景：\n' + excerpt;
   }
 
-  function buildMessages(term, context) {
+  function buildMessages(term, context, mode) {
     return [
-      { role: 'system', content: systemPrompt() },
+      { role: 'system', content: systemPrompt(mode) },
       { role: 'user', content: buildUserPrompt(term, context) }
     ];
   }
@@ -195,6 +201,7 @@
     var timeoutMs = opts.timeoutMs || DEFAULT_TIMEOUT_MS;
     var fetchImpl = opts.fetchImpl || global.fetch;
     var maxRetries = opts.maxRetries === undefined ? 3 : opts.maxRetries;
+    var mode = opts.mode === 'professional' ? 'professional' : 'casual';
 
     if (!apiKey) throw ApiError('unauthorized', ERROR_MESSAGES.unauthorized);
     if (!baseUrl) throw ApiError('config', ERROR_MESSAGES.config);
@@ -213,7 +220,7 @@
         },
         body: JSON.stringify({
           model: model,
-          messages: buildMessages(opts.term, opts.context),
+          messages: buildMessages(opts.term, opts.context, mode),
           max_tokens: MAX_TOKENS,
           stream: true,
           stream_options: { include_usage: true }
