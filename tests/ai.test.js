@@ -280,3 +280,27 @@ test('handleSSELine：忽略非 JSON 与 [DONE] 行', () => {
   assert.equal(state.content, '');
   assert.equal(state.usage, null);
 });
+
+test('callAIStream：网络失败触发 onRetry 回调后成功', async () => {
+  let calls = 0;
+  let retried = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    if (calls === 1) throw new TypeError('ECONNRESET');
+    return streamResponse([sse({ choices: [{ delta: { content: 'ok' } }] }), 'data: [DONE]\n\n']);
+  };
+  const result = await AI.callAIStream(Object.assign({}, BASE, {
+    fetchImpl,
+    onRetry: function (attempt) { retried = attempt; }
+  }));
+  assert.equal(result.content, 'ok');
+  assert.equal(retried, 1);
+});
+
+test('callAIStream：重试仍失败时错误文案包含已重试次数', async () => {
+  const fetchImpl = async () => { throw new TypeError('ECONNRESET'); };
+  await assert.rejects(
+    () => AI.callAIStream(Object.assign({}, BASE, { fetchImpl })),
+    (err) => err.code === 'network' && err.message.includes('已自动重试 1 次')
+  );
+});
