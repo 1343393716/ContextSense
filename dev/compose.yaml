@@ -1,0 +1,20 @@
+name: contextsense
+
+services:
+  # 默认开发容器：单元测试、脚本工具
+  dev:
+    build: .
+    image: contextsense-dev:latest
+    working_dir: /workspace
+    volumes:
+      - ..:/workspace
+    restart: unless-stopped
+
+  # 可选 E2E：真实 Chromium 加载扩展（需要时用 --profile e2e 启动）
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.49.1-noble
+    working_dir: /workspace
+    volumes:
+      - ..:/workspace
+    ipc: host
+    profiles: ["e2e"]

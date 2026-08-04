@@ -1,0 +1,12 @@
+{
+  "name": "contextsense-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ContextSense：上下文感知的 AI 术语解释器（Chrome 扩展，Manifest V3）",
+  "scripts": {
+    "test": "node --test tests/",
+    "check": "bash dev/scripts/check-compliance.sh",
+    "icons": "node dev/scripts/gen-icons.js",
+    "fetch:readability": "bash dev/scripts/fetch-readability.sh"
+  }
+}

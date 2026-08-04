@@ -1,0 +1,23 @@
+# macOS
+.DS_Store
+
+# 编辑器 / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Node（容器内安装，不入库）
+node_modules/
+npm-debug.log*
+*.log
+
+# 隐私文件（禁止入库）
+.env
+.env.*
+*.pem
+*.key
+*.crt
+
+# Docker 本地产物
+dev/.cache/
