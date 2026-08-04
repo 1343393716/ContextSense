@@ -21,6 +21,10 @@ TARBALL="$(ls ./*.tgz | head -1)"
 tar xzf "$TARBALL"
 cp package/Readability.js "$TARGET"
 
+# 体积控制：terser 压缩（总体积预算 < 200KB）
+echo "[fetch-readability] terser 压缩中..."
+npx --yes terser "$TARGET" -c -m -o "$TARGET.tmp" && mv "$TARGET.tmp" "$TARGET"
+
 if [ -s "$TARGET" ] && grep -q 'function Readability' "$TARGET"; then
   echo "[fetch-readability] 完成：$(wc -c < "$TARGET") bytes -> $TARGET"
 else
