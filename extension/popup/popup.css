@@ -182,61 +182,45 @@ button { font-family: inherit; }
 .secondary { background: var(--card); color: var(--text); border-color: var(--border); }
 .secondary:hover { background: #f1f5f9; }
 
-.spinner {
-  width: 28px;
-  height: 28px;
-  margin: 20px auto 10px;
-  border: 3px solid #d1fae5;
-  border-top-color: var(--primary);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-@keyframes spin { to { transform: rotate(360deg); } }
-
-.result-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px;
-  max-height: 260px;
-  overflow-y: auto;
-}
-
-.result-card p {
-  margin: 0;
+.chat-msg {
+  border-radius: 12px;
+  padding: 8px 12px;
   font-size: 13px;
   line-height: 1.7;
-  white-space: pre-wrap;
   word-break: break-word;
 }
 
-.stream-text {
-  margin: 8px 0 0;
-  padding: 10px;
-  max-height: 180px;
-  overflow-y: auto;
+.chat-user {
+  align-self: flex-end;
+  max-width: 85%;
+  background: var(--primary-dark);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+  white-space: pre-wrap;
+}
+
+.chat-ai {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  font: 12px/1.7 inherit;
+  border-bottom-left-radius: 4px;
+}
+
+.chat-ai .md-body { margin: 0; }
+.chat-ai .md-body p:first-child { margin-top: 0; }
+.chat-ai .md-body p:last-child { margin-bottom: 0; }
+
+.stream-text {
+  max-height: 180px;
+  overflow-y: auto;
   white-space: pre-wrap;
   word-break: break-word;
 }
-
-.md-body { line-height: 1.7; word-break: break-word; }
-
-.md-body h1, .md-body h2, .md-body h3 { font-size: 14px; margin: 8px 0 4px; }
-.md-body h4, .md-body h5, .md-body h6 { font-size: 13px; margin: 6px 0 4px; }
-.md-body p { margin: 6px 0; }
-.md-body ul, .md-body ol { margin: 6px 0; padding-left: 20px; }
-.md-body li { margin: 2px 0; }
-.md-body code { background: #f1f5f9; padding: 1px 4px; border-radius: 4px; font-size: 12px; }
-.md-body pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
-.md-body pre code { background: none; color: inherit; padding: 0; }
-.md-body blockquote { border-left: 3px solid #cbd5e1; margin: 6px 0; padding: 2px 10px; color: #475569; }
-.md-body a { color: #059669; }
-.md-body hr { border: none; border-top: 1px solid #e2e8f0; margin: 10px 0; }
 
 .usage-line {
   margin: 8px 0 0;

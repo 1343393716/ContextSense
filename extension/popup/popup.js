@@ -39,6 +39,8 @@
     modeCasual: $('mode-casual'),
     modeProfessional: $('mode-professional'),
     modeHint: $('modeHint'),
+    userBubbleLoading: $('userBubbleLoading'),
+    userBubbleResult: $('userBubbleResult'),
     termText1: $('termText1'),
     termText2: $('termText2'),
     resultText: $('resultText'),
@@ -156,6 +158,11 @@
     professional: '四段式详解（全称 / 含义 / 示例 / 补充）'
   };
 
+  function truncateTerm(text) {
+    var s = String(text || '').trim();
+    return s.length > 80 ? s.slice(0, 80) + '…' : s;
+  }
+
   function applyExplainMode(mode) {
     var isProfessional = mode === 'professional';
     els.modeCasual.checked = !isProfessional;
@@ -208,8 +215,10 @@
         return;
       }
       showState('mode1', 'loading');
-      els.streamArea.classList.remove('hidden');
-      els.streamArea.textContent = '';
+      var termDisplay = truncateTerm(pageContext.selection);
+      els.userBubbleLoading.textContent = termDisplay;
+      els.userBubbleResult.textContent = termDisplay;
+      els.streamArea.textContent = '正在思考…';
 
       var streamed = '';
       var retrying = false;

@@ -43,13 +43,21 @@
       </div>
 
       <div id="m1-loading" class="state hidden">
-        <div class="spinner" aria-hidden="true"></div>
-        <p class="hint">正在思考…</p>
-        <div id="m1-stream" class="stream-text md-body hidden"></div>
+        <div class="chat-thread">
+          <div class="chat-msg chat-user" id="userBubbleLoading"></div>
+          <div class="chat-msg chat-ai">
+            <div id="m1-stream" class="md-body stream-text"></div>
+          </div>
+        </div>
       </div>
 
       <div id="m1-result" class="state hidden">
-        <div class="result-card"><div id="resultText" class="md-body"></div></div>
+        <div class="chat-thread">
+          <div class="chat-msg chat-user" id="userBubbleResult"></div>
+          <div class="chat-msg chat-ai">
+            <div id="resultText" class="md-body"></div>
+          </div>
+        </div>
         <p id="usageLine" class="usage-line"></p>
         <p id="resultWarn" class="result-warn hidden"></p>
         <div class="btn-row">
