@@ -39,6 +39,7 @@
         "libs/readability.js",
         "libs/extractor.js",
         "libs/popover.js",
+        "libs/md.js",
         "content-script.js"
       ],
       "run_at": "document_idle",

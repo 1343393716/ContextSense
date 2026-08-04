@@ -33,11 +33,11 @@
       <div id="m1-loading" class="state hidden">
         <div class="spinner" aria-hidden="true"></div>
         <p class="hint">正在思考…</p>
-        <pre id="m1-stream" class="stream-text hidden"></pre>
+        <div id="m1-stream" class="stream-text md-body hidden"></div>
       </div>
 
       <div id="m1-result" class="state hidden">
-        <div class="result-card"><p id="resultText"></p></div>
+        <div class="result-card"><div id="resultText" class="md-body"></div></div>
         <p id="usageLine" class="usage-line"></p>
         <p id="resultWarn" class="result-warn hidden"></p>
         <div class="btn-row">
@@ -93,6 +93,7 @@
   </footer>
 
   <script src="../libs/ai.js"></script>
+  <script src="../libs/md.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

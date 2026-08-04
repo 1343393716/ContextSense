@@ -75,6 +75,32 @@
     return result;
   }
 
+  // ---------- Markdown 渲染（v0.4） ----------
+  function renderMd(text) {
+    if (window.ContextMD && window.ContextMD.render) return window.ContextMD.render(text);
+    return String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  var MD_STYLE_ID = 'contextsense-md-style';
+  function ensureMdStyle() {
+    if (document.getElementById(MD_STYLE_ID)) return;
+    var st = document.createElement('style');
+    st.id = MD_STYLE_ID;
+    st.textContent = '.md-body{line-height:1.7;word-break:break-word}' +
+      '.md-body h1,.md-body h2,.md-body h3{font-size:14px;margin:8px 0 4px}' +
+      '.md-body h4,.md-body h5,.md-body h6{font-size:13px;margin:6px 0 4px}' +
+      '.md-body p{margin:6px 0}' +
+      '.md-body ul,.md-body ol{margin:6px 0;padding-left:20px}' +
+      '.md-body li{margin:2px 0}' +
+      '.md-body code{background:#f1f5f9;padding:1px 4px;border-radius:4px;font-size:12px}' +
+      '.md-body pre{background:#0f172a;color:#e2e8f0;padding:10px;border-radius:8px;overflow-x:auto;margin:8px 0}' +
+      '.md-body pre code{background:none;color:inherit;padding:0}' +
+      '.md-body blockquote{border-left:3px solid #cbd5e1;margin:6px 0;padding:2px 10px;color:#475569}' +
+      '.md-body a{color:#059669}' +
+      '.md-body hr{border:none;border-top:1px solid #e2e8f0;margin:10px 0}';
+    document.head.appendChild(st);
+  }
+
   // ---------- 右键菜单浮层（v0.3） ----------
   var POPOVER_WIDTH = 360;
   var POPOVER_MAX_HEIGHT_RATIO = 0.6;
@@ -148,9 +174,9 @@
     header.appendChild(closeBtn);
 
     var body = document.createElement('div');
+    body.className = 'md-body';
     body.style.padding = '10px 12px';
     body.style.overflowY = 'auto';
-    body.style.whiteSpace = 'pre-wrap';
     body.style.wordBreak = 'break-word';
     body.style.lineHeight = '1.7';
     body.style.flex = '1';
@@ -343,11 +369,12 @@
     title.style.fontWeight = '700';
     title.style.marginBottom = '10px';
 
+    ensureMdStyle();
     var body = document.createElement('div');
-    body.textContent = text;
+    body.className = 'md-body';
+    body.innerHTML = renderMd(text);
     body.style.fontSize = '14px';
     body.style.lineHeight = '1.8';
-    body.style.whiteSpace = 'pre-wrap';
     body.style.wordBreak = 'break-word';
 
     function makeButton(label) {
@@ -447,6 +474,7 @@
           return;
         }
         if (!popover) {
+          ensureMdStyle();
           popover = createPopover();
           popover.closeBtn.addEventListener('click', hidePopover);
           popover.copyBtn.addEventListener('click', copyPopoverContent);
@@ -469,9 +497,8 @@
     }
     if (message.type === 'POPOVER_STREAM') {
       if (popover && message.requestId === popover.requestId && popover.state === 'streaming') {
-        var prefix = popover.body.textContent === '正在思考…' ? '' : popover.body.textContent;
         popover.content += message.delta;
-        popover.body.textContent = prefix + message.delta;
+        popover.body.innerHTML = renderMd(popover.content);
         popover.body.scrollTop = popover.body.scrollHeight;
       }
       return;
@@ -480,7 +507,7 @@
       if (popover && message.requestId === popover.requestId) {
         popover.state = 'done';
         popover.content = message.content;
-        popover.body.textContent = message.content;
+        popover.body.innerHTML = renderMd(message.content);
         popover.usageLine.textContent = message.usage
           ? '本次 token：' + message.usage.total_tokens +
             '（输入 ' + message.usage.prompt_tokens + ' · 输出 ' + message.usage.completion_tokens + '）'
