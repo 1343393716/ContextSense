@@ -21,7 +21,7 @@ extension/            Chrome 扩展源码（Manifest V3，原生 JS，无构建�
 ├── popup/            弹窗（选词展示、模式一调用、结果卡片、模式二粘贴）
 ├── options/          设置页（API Key / Base URL / 模型 / AI 网页版选择）
 ├── libs/
-│   ├── readability.js 官方 Readability.js（MIT，容器内脚本获取）
+│   ├── readability.js 官方 Readability.js（Apache-2.0，容器内脚本获取 + terser 压缩）
 │   ├── ai.js         AI 调用封装 + 错误分类（popup/options 共用）
 │   └── extractor.js  正文提取（可单测，Readability 优先，语义化标签降级）
 └── icons/            16/48/128 PNG（脚本生成）

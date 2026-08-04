@@ -81,3 +81,11 @@
   监听 mouseup：新选区非空则重定位、选词变化则重新请求；无选区则关闭
 - libs/popover.js：纯函数计算浮层位置（下方优先，越界翻上，水平 clamp），可单测
 - 合规红线不变：浮层只读 AI 返回文本，不触碰页面私有数据，无自动点击
+
+## v0.4 决策（2026-08-04）
+
+- **Markdown 渲染**：AI 输出按 Markdown 渲染（新增 libs/md.js 轻量渲染器，先转义再渲染防 XSS），
+  应用于弹窗结果/流式区/粘贴结果、右键浮层与页面大卡片。
+- **体积回归**：引入 md.js 后总体积 208K 超出 200K 预算，Readability.js 改用 terser 压缩
+  （90K -> 32K），总体积回落至 152K；压缩步骤已固化到 dev/scripts/fetch-readability.sh。
+- v0.3 冒烟测试 G1–G9 全部通过（tests/manual-smoke.md）。
