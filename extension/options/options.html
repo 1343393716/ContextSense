@@ -39,6 +39,13 @@
       <input type="number" id="timeoutSeconds" min="5" max="120" step="1" value="10" />
       <small>网络请求无数据返回的等待上限，默认 10 秒；网络失败会自动重试 1 次。</small>
 
+      <label for="explainMode">解释模式</label>
+      <select id="explainMode">
+        <option value="casual">非专业（通俗简短，默认）</option>
+        <option value="professional">专业（四段式详解）</option>
+      </select>
+      <small>非专业模式适合非技术/学术文档，回答更简短、节省 token；专业模式保持全称/含义/示例/补充四段式。</small>
+
       <div class="btn-row">
         <button id="btn-save" class="primary" type="button">保存</button>
         <button id="btn-test" class="secondary" type="button">测试连接</button>

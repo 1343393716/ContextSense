@@ -24,7 +24,8 @@ importScripts('libs/ai.js');
     apiKey: '',
     baseUrl: 'https://api.deepseek.com',
     model: 'deepseek-chat',
-    timeoutSeconds: 10
+    timeoutSeconds: 10,
+    explainMode: 'casual'
   };
 
   // popup -> background：打开 AI 网页版并半自动填充
@@ -95,6 +96,7 @@ importScripts('libs/ai.js');
         apiKey: config.apiKey,
         baseUrl: config.baseUrl,
         model: config.model,
+        mode: config.explainMode,
         term: message.selection,
         context: message.context,
         timeoutMs: (Number(config.timeoutSeconds) || 10) * 1000

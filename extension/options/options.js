@@ -12,6 +12,7 @@
     baseUrl: 'https://api.deepseek.com',
     model: 'deepseek-chat',
     timeoutSeconds: 10,
+    explainMode: 'casual',
     webTarget: { name: 'deepseek', url: 'https://chat.deepseek.com/' }
   };
 
@@ -32,6 +33,7 @@
     baseUrl: $('baseUrl'),
     model: $('model'),
     timeoutSeconds: $('timeoutSeconds'),
+    explainMode: $('explainMode'),
     webTarget: $('webTarget'),
     webTargetUrl: $('webTargetUrl'),
     rowCustomUrl: $('row-custom-url'),
@@ -69,6 +71,7 @@
       els.baseUrl.value = cfg.baseUrl || DEFAULTS.baseUrl;
       els.model.value = cfg.model || DEFAULTS.model;
       els.timeoutSeconds.value = clampTimeout(cfg.timeoutSeconds);
+      els.explainMode.value = cfg.explainMode === 'professional' ? 'professional' : 'casual';
       var name = (cfg.webTarget && cfg.webTarget.name) || 'deepseek';
       els.webTarget.value = WEB_TARGETS[name] ? name : 'custom';
       els.webTargetUrl.value = (cfg.webTarget && cfg.webTarget.url) || '';
@@ -111,6 +114,7 @@
       baseUrl: els.baseUrl.value.trim() || DEFAULTS.baseUrl,
       model: els.model.value.trim() || DEFAULTS.model,
       timeoutSeconds: clampTimeout(els.timeoutSeconds.value),
+      explainMode: els.explainMode.value === 'professional' ? 'professional' : 'casual',
       webTarget: webTarget
     }).then(function () {
       setStatus('已保存 ✓');
@@ -118,11 +122,12 @@
   }
 
   function clearConfig() {
-    return chrome.storage.sync.remove(['apiKey', 'baseUrl', 'model', 'timeoutSeconds', 'webTarget']).then(function () {
+    return chrome.storage.sync.remove(['apiKey', 'baseUrl', 'model', 'timeoutSeconds', 'explainMode', 'webTarget']).then(function () {
       els.apiKey.value = '';
       els.baseUrl.value = DEFAULTS.baseUrl;
       els.model.value = DEFAULTS.model;
       els.timeoutSeconds.value = DEFAULTS.timeoutSeconds;
+      els.explainMode.value = DEFAULTS.explainMode;
       els.webTarget.value = 'deepseek';
       els.webTargetUrl.value = '';
       syncCustomRow();
