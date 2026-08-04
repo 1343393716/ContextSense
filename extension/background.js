@@ -232,4 +232,7 @@
       }, 800);
     });
   }
+
+  // 暴露给 E2E 测试（Service Worker 全局不可被网页访问，无安全影响）
+  globalThis.fillAndHighlight = fillAndHighlight;
 })();
