@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ContextSense",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "description": "上下文感知的 AI 术语解释器：选中网页术语，结合文章语境给出精准释义。",
   "minimum_chrome_version": "109",
   "permissions": [

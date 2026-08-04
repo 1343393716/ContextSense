@@ -7,52 +7,67 @@
 </head>
 <body>
   <header class="app-header">
-    <h1>ContextSense</h1>
+    <div class="logo">
+      <div class="logo-icon">CS</div>
+      <div class="logo-text">Context<span>Sense</span></div>
+    </div>
     <button id="btn-settings" class="icon-btn" type="button" title="设置" aria-label="打开设置">⚙</button>
   </header>
 
   <nav class="mode-tabs" role="tablist" aria-label="模式切换">
-    <button id="tab-mode1" class="mode-tab active" type="button" role="tab" aria-selected="true">模式一 · API</button>
-    <button id="tab-mode2" class="mode-tab" type="button" role="tab" aria-selected="false">模式二 · 网页版</button>
+    <button id="tab-mode1" class="mode-tab active" type="button" role="tab" aria-selected="true">API</button>
+    <button id="tab-mode2" class="mode-tab" type="button" role="tab" aria-selected="false">网页版</button>
   </nav>
 
   <main id="view">
     <!-- ======== 模式一：API 直连 ======== -->
     <section id="pane-mode1" class="pane">
-      <div class="explain-mode">
-        <span class="explain-mode-label">解释模式</span>
-        <div class="explain-mode-toggle" role="group" aria-label="解释模式">
-          <label class="explain-mode-item">
+      <div class="level-section">
+        <span class="level-label">解释深度</span>
+        <div class="level-toggle" role="group" aria-label="解释深度">
+          <label class="level-btn">
             <input type="radio" name="explainMode" id="mode-casual" value="casual" checked />
             <span>非专业</span>
           </label>
-          <label class="explain-mode-item">
+          <label class="level-btn">
             <input type="radio" name="explainMode" id="mode-professional" value="professional" />
             <span>专业</span>
           </label>
         </div>
       </div>
-      <p id="modeHint" class="explain-mode-hint">通俗简短，适合非技术/学术文档，节省 token</p>
 
-      <div id="m1-idle" class="state">
-        <p class="hint">先在网页上选中一个专业术语，再点击本扩展查看释义。</p>
+      <div class="detail-tags" id="detailTags">
+        <span class="detail-tag">全称</span>
+        <span class="detail-tag">含义</span>
+        <span class="detail-tag">示例</span>
+        <span class="detail-tag">补充</span>
       </div>
 
-      <div id="m1-selected" class="state hidden">
-        <div class="term-chip" id="termText1"></div>
-        <div class="btn-row">
-          <button id="btn-explain" class="primary" type="button">获取解释</button>
+      <div class="input-row">
+        <div class="input-wrap">
+          <input type="text" id="termInput" placeholder="输入你想解释的概念…" autocomplete="off" spellcheck="false" />
         </div>
+        <button id="btn-explain" class="btn-primary" type="button">获取解释</button>
+      </div>
+
+      <div id="m1-status" class="state">
+        <p class="hint" id="m1-status-text">先在网页上选中一个术语，或直接输入后获取解释。</p>
       </div>
 
       <div id="m1-loading" class="state hidden">
-        <div class="spinner" aria-hidden="true"></div>
-        <p class="hint">正在思考…</p>
-        <div id="m1-stream" class="stream-text md-body hidden"></div>
+        <div class="chat-thread">
+          <div class="chat-msg chat-ai">
+            <div id="m1-stream" class="md-body stream-text"></div>
+          </div>
+        </div>
       </div>
 
       <div id="m1-result" class="state hidden">
-        <div class="result-card"><div id="resultText" class="md-body"></div></div>
+        <div class="chat-thread">
+          <div class="chat-msg chat-ai">
+            <div id="resultText" class="md-body"></div>
+          </div>
+        </div>
         <p id="usageLine" class="usage-line"></p>
         <p id="resultWarn" class="result-warn hidden"></p>
         <div class="btn-row">
@@ -104,7 +119,7 @@
   </main>
 
   <footer class="app-footer">
-    <span>隐私：仅读取当前页面公开文本</span>
+    <span>🔒 隐私优先 · 仅读取当前页面公开文本</span>
   </footer>
 
   <script src="../libs/ai.js"></script>

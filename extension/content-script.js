@@ -96,7 +96,7 @@
       '.md-body pre{background:#0f172a;color:#e2e8f0;padding:10px;border-radius:8px;overflow-x:auto;margin:8px 0}' +
       '.md-body pre code{background:none;color:inherit;padding:0}' +
       '.md-body blockquote{border-left:3px solid #cbd5e1;margin:6px 0;padding:2px 10px;color:#475569}' +
-      '.md-body a{color:#059669}' +
+      '.md-body a{color:#4f6ef7}' +
       '.md-body hr{border:none;border-top:1px solid #e2e8f0;margin:10px 0}';
     document.head.appendChild(st);
   }
