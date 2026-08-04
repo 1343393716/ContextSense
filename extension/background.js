@@ -311,7 +311,7 @@ importScripts('libs/ai.js');
       if (sendBtn) {
         sendBtn.setAttribute('data-contextsense-highlighted', 'true');
         var originalOutline = sendBtn.style.outline;
-        sendBtn.style.outline = '3px solid #10b981';
+        sendBtn.style.outline = '3px solid #4f6ef7';
         sendBtn.style.outlineOffset = '2px';
         sendBtn.style.borderRadius = '6px';
         setTimeout(function () {

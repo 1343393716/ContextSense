@@ -38,10 +38,11 @@
     paneMode2: $('pane-mode2'),
     modeCasual: $('mode-casual'),
     modeProfessional: $('mode-professional'),
-    modeHint: $('modeHint'),
+    detailTags: $('detailTags'),
+    termInput: $('termInput'),
+    statusText: $('m1-status-text'),
     userBubbleLoading: $('userBubbleLoading'),
     userBubbleResult: $('userBubbleResult'),
-    termText1: $('termText1'),
     termText2: $('termText2'),
     resultText: $('resultText'),
     usageLine: $('usageLine'),
@@ -68,8 +69,7 @@
     mode1: {
       pane: els.paneMode1,
       states: {
-        idle: $('m1-idle'),
-        selected: $('m1-selected'),
+        idle: $('m1-status'),
         loading: $('m1-loading'),
         result: $('m1-result'),
         error: $('m1-error')
@@ -89,6 +89,7 @@
   var activeTab = null;
   var pageContext = null;
   var lastAnswer = '';
+  var lastTerm = '';
   var activeMode = 'mode1';
 
   // ---------- 视图 ----------
@@ -113,8 +114,11 @@
   function renderForMode(mode) {
     if (!pageContext) return;
     if (mode === 'mode1') {
-      els.termText1.textContent = pageContext.selection;
-      showState('mode1', pageContext.selection ? 'selected' : 'idle');
+      if (!els.termInput.value) els.termInput.value = pageContext.selection || '';
+      els.statusText.textContent = pageContext.selection
+        ? '已读取页面选词，可直接获取解释'
+        : '先在网页上选中一个术语，或直接输入后获取解释';
+      showState('mode1', 'idle');
     } else {
       els.termText2.textContent = pageContext.selection;
       showState('mode2', pageContext.selection ? 'selected' : 'idle');
@@ -153,11 +157,6 @@
   }
 
   // ---------- 解释模式（非专业/专业） ----------
-  var MODE_HINTS = {
-    casual: '通俗简短，适合非技术/学术文档，节省 token',
-    professional: '四段式详解（全称 / 含义 / 示例 / 补充）'
-  };
-
   function truncateTerm(text) {
     var s = String(text || '').trim();
     return s.length > 80 ? s.slice(0, 80) + '…' : s;
@@ -167,7 +166,7 @@
     var isProfessional = mode === 'professional';
     els.modeCasual.checked = !isProfessional;
     els.modeProfessional.checked = isProfessional;
-    els.modeHint.textContent = isProfessional ? MODE_HINTS.professional : MODE_HINTS.casual;
+    els.detailTags.classList.toggle('hidden', !isProfessional);
   }
 
   function bindExplainMode() {
@@ -205,17 +204,19 @@
 
   // ---------- 模式一：流式获取解释 ----------
   function explain() {
-    if (!pageContext || !pageContext.selection) {
+    var term = (els.termInput.value || '').trim() || (pageContext && pageContext.selection) || '';
+    if (!term) {
       showState('mode1', 'idle');
       return;
     }
+    lastTerm = term;
     return chrome.storage.sync.get(DEFAULT_CONFIG).then(function (config) {
       if (!config.apiKey) {
         showError('mode1', '尚未配置 API Key。请前往设置页填写，或切换到「模式二」使用免费试用。');
         return;
       }
       showState('mode1', 'loading');
-      var termDisplay = truncateTerm(pageContext.selection);
+      var termDisplay = truncateTerm(term);
       els.userBubbleLoading.textContent = termDisplay;
       els.userBubbleResult.textContent = termDisplay;
       els.streamArea.textContent = '正在思考…';
@@ -227,7 +228,7 @@
         baseUrl: config.baseUrl,
         model: config.model,
         mode: config.explainMode,
-        term: pageContext.selection,
+        term: term,
         context: pageContext.context,
         timeoutMs: (Number(config.timeoutSeconds) || 10) * 1000,
         onRetry: function (attempt) {
@@ -292,7 +293,7 @@
     chrome.tabs.sendMessage(activeTab.id, {
       type: 'SHOW_ANSWER',
       text: lastAnswer,
-      term: pageContext ? pageContext.selection : ''
+      term: lastTerm || (pageContext && pageContext.selection) || ''
     }).catch(function () {
       showError('mode1', '无法在页面显示完整释义，请刷新页面后重试。');
     });
@@ -358,6 +359,9 @@
     els.tabMode1.addEventListener('click', function () { switchMode('mode1'); });
     els.tabMode2.addEventListener('click', function () { switchMode('mode2'); });
     els.btnExplain.addEventListener('click', explain);
+    els.termInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') explain();
+    });
     els.btnTrial.addEventListener('click', startTrial);
     els.btnRetry.addEventListener('click', init);
     els.btnRetry2.addEventListener('click', init);

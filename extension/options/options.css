@@ -1,13 +1,14 @@
 :root {
-  --bg: #f8fafc;
+  --bg: #f6f8fc;
   --card: #ffffff;
-  --text: #0f172a;
-  --muted: #64748b;
-  --primary: #10b981;
-  --primary-dark: #059669;
-  --danger: #b91c1c;
-  --border: #e2e8f0;
-  --radius: 12px;
+  --text: #0b1a33;
+  --muted: #5a6a7e;
+  --primary: #4f6ef7;
+  --primary-dark: #4660e8;
+  --primary-grad: linear-gradient(145deg, #4f6ef7, #7c5cfc);
+  --danger: #d33a4b;
+  --border: #e6eaf3;
+  --radius: 16px;
 }
 
 * { box-sizing: border-box; }
