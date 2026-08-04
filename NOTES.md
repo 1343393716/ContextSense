@@ -62,3 +62,56 @@
 
 - 网络失败自动重试次数由 1 次调整为 **3 次**（用户确认「重试3次保底」），v0.2 已完成并合并回 main。
 - v0.2 冒烟复测 F1–F10 全部通过（tests/manual-smoke.md）。
+
+## v0.3 需求（2026-08-04 已确认，分支 feat/right-click-popover）
+
+### 已确认决策
+1. 菜单项文案：「ContextSense 解释该术语」，contexts: selection
+2. 数据来源：浮层默认走模式一（API）；未配置 Key 时浮层内提示「前往设置」（不做免费试用入口）
+3. 浮层尺寸：固定宽度 ~360px，最大高度 ~60vh，内容区滚动；长内容（>350 字）复用「在页面查看完整释义」大卡片
+4. 菜单项固定显示（contexts: selection 保证有选中文本）
+5. 重选词行为：浮层立即移动到新选区附近；仅当新选词与上次不同时重新请求
+6. 关闭方式：ESC / 关闭按钮 / 点击浮层外（点击产生新选区时改为重定位+重解释）
+
+### 实现要点
+- manifest 新增权限：contextMenus
+- background：注册右键菜单；接收 content-script 的 POPOVER_EXPLAIN，读取配置调 callAIStream，
+  按 requestId 回传 POPOVER_STREAM / POPOVER_DONE / POPOVER_ERROR；完成时累计 token 到 storage.local
+- content-script：SHOW_POPOVER 建浮层（fixed 定位，computePopoverPosition 计算位置）；
+  监听 mouseup：新选区非空则重定位、选词变化则重新请求；无选区则关闭
+- libs/popover.js：纯函数计算浮层位置（下方优先，越界翻上，水平 clamp），可单测
+- 合规红线不变：浮层只读 AI 返回文本，不触碰页面私有数据，无自动点击
+
+## v0.4 决策（2026-08-04）
+
+- **Markdown 渲染**：AI 输出按 Markdown 渲染（新增 libs/md.js 轻量渲染器，先转义再渲染防 XSS），
+  应用于弹窗结果/流式区/粘贴结果、右键浮层与页面大卡片。
+- **体积回归**：引入 md.js 后总体积 208K 超出 200K 预算，Readability.js 改用 terser 压缩
+  （90K -> 32K），总体积回落至 152K；压缩步骤已固化到 dev/scripts/fetch-readability.sh。
+- v0.3 冒烟测试 G1–G9 全部通过（tests/manual-smoke.md）。
+
+## v0.4 复测反馈（2026-08-04，H1–H9）
+
+- 用户反馈：H1–H7 `❌ 失败`（浮层/弹窗显示原始 Markdown 符号，未渲染）、H8 `⚪ 未测`、H9 `✅ 通过`（复制为原始文本）。
+- 根因分析：仓库代码容器内验证 49/49 测试通过、合规通过；md.js 对用户样例文本渲染正常
+  （粗体/标题/列表/代码块/引用/链接均 OK）。H1–H7 全部显示原始符号 ⇒ 浏览器运行的是旧版
+  content-script（扩展重载后测试页未强刷），**非代码缺陷**。
+- 复测步骤：
+  1. chrome://extensions → ContextSense → 点「重新加载」
+  2. 测试页 Cmd+Shift+R 强刷（关键：content-script 需重新注入）
+  3. 页面控制台执行 `typeof window.ContextMD`，应为 `object`
+  4. 重测 H1–H9
+- 失败截图归档：tests/screenshots/h1-raw-md.png
+
+### 复测结论（2026-08-04 第二轮）
+
+- 重载扩展 + 强刷页面后：H1–H4 / H6 / H7 / H9 `✅ 通过`，H5 / H8 `⚪ 未测`（单测已覆盖：链接安全属性、
+  HTML 转义防 XSS）。根因确认为旧版 content-script 未更新。
+- 注意：content-script 运行在**隔离世界**，页面主世界控制台 `typeof window.ContextMD` 恒为
+  `undefined`，不能作为加载判断依据；以行为表现（Markdown 是否渲染）为准。
+
+### 补测结论（2026-08-04 第三轮）
+
+- H5 / H8 经临时系统提示词（含虚拟链接 + `<script>` 演示）补测通过：
+  链接可点击且新标签页打开；`<script>` 原样显示为文本、未执行。H1–H9 全部通过。
+- 补测后已撤销 ai.js 的临时提示词改动（git revert e4fcafe），不再包含虚拟链接/脚本格式。

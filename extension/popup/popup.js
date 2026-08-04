@@ -24,6 +24,12 @@
 
   var $ = function (id) { return document.getElementById(id); };
 
+  function renderMd(text) {
+    if (window.ContextMD && window.ContextMD.render) return window.ContextMD.render(text);
+    // 兜底：md.js 未加载时仅做 HTML 转义
+    return String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
   var els = {
     tabMode1: $('tab-mode1'),
     tabMode2: $('tab-mode2'),
@@ -190,10 +196,10 @@
       }, function (delta) {
         if (retrying) {
           retrying = false;
-          els.streamArea.textContent = '';
+          els.streamArea.innerHTML = '';
         }
         streamed += delta;
-        els.streamArea.textContent = streamed;
+        els.streamArea.innerHTML = renderMd(streamed);
         els.streamArea.scrollTop = els.streamArea.scrollHeight;
       }).then(function (result) {
         lastAnswer = result.content;
@@ -215,7 +221,8 @@
   function showResult(answer, usage, warning) {
     lastAnswer = answer;
     var isLong = answer.length > LONG_RESULT_THRESHOLD;
-    els.resultText.textContent = isLong ? answer.slice(0, LONG_RESULT_THRESHOLD) + '…' : answer;
+    var preview = isLong ? answer.slice(0, LONG_RESULT_THRESHOLD) + '…' : answer;
+    els.resultText.innerHTML = renderMd(preview);
     els.btnOpenPage.classList.toggle('hidden', !isLong);
     els.usageLine.textContent = formatUsage(usage);
     els.resultWarn.textContent = warning || '';
@@ -276,7 +283,7 @@
       return;
     }
     lastAnswer = text.length > MAX_PASTE_CHARS ? text.slice(0, MAX_PASTE_CHARS) + '…' : text;
-    els.resultText.textContent = lastAnswer;
+    els.resultText.innerHTML = renderMd(lastAnswer);
     els.usageLine.textContent = '';
     els.resultWarn.textContent = '';
     els.resultWarn.classList.add('hidden');
