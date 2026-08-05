@@ -24,3 +24,10 @@ dev/.cache/
 
 # 打包产物
 dist/
+
+# 内部文档（仅本地保留，不入版本库）
+/AGENTS.md
+/NOTES.md
+/二期工程任务.md
+/项目规格书*.md
+/tests/manual-smoke.md
