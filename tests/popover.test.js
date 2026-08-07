@@ -24,14 +24,23 @@ test('下方放不下但上方放得下：翻到上方', () => {
   assert.equal(pos.top, 392); // rect.top(700) - GAP(8) - height(300)
 });
 
-test('上下都放不下：保持下方（允许内部滚动）', () => {
+test('上下都放不下：贴边 clamp 到视口内（允许内部滚动）', () => {
   const pos = Popover.computePopoverPosition(
     { top: 100, left: 50, width: 120, height: 760 },
     { width: 1280, height: 800 },
     { width: 360, height: 300 }
   );
   assert.equal(pos.placement, 'below');
-  assert.equal(pos.top, 868);
+  assert.equal(pos.top, 800 - 300 - Popover.MARGIN); // 492，不再溢出视口
+});
+
+test('选区在视口上方：clamp 到 MARGIN（top 不为负）', () => {
+  const pos = Popover.computePopoverPosition(
+    { top: -400, left: 50, width: 120, height: 20 },
+    { width: 1280, height: 800 },
+    { width: 360, height: 300 }
+  );
+  assert.equal(pos.top, Popover.MARGIN);
 });
 
 test('水平越界：右侧 clamp 到视口内', () => {
