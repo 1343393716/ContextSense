@@ -282,6 +282,7 @@
   }
 
   // ---------- 滚动跟随（任务3）：浮层打开期间监听 scroll/resize，rAF 节流重定位 ----------
+  // 选区滚出视口时浮层被 clamp 到视口边缘贴边停留，不自动关闭，由用户手动关闭（L4 反馈）。
   var popoverRaf = 0;
   var popoverFollowHandler = null;
 
@@ -294,12 +295,6 @@
         if (!popover) return;
         var rect = getSelectionRect();
         if (!rect) return; // 选区已失效：保持当前位置
-        var vh = window.innerHeight;
-        // 选区完全滚出视口 -> 关闭浮层，避免无锚点漂浮
-        if (rect.bottom <= 0 || rect.top >= vh) {
-          hidePopover();
-          return;
-        }
         positionPopover();
       });
     };
