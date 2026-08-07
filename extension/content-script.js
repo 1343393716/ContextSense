@@ -243,6 +243,7 @@
   }
 
   function hidePopover() {
+    stopPopoverFollow();
     if (!popover) return;
     popover.el.remove();
     popover = null;
@@ -271,8 +272,51 @@
     } else {
       pos = { top: rect.bottom + 8, left: rect.left, placement: 'below' };
     }
+    // 兜底 clamp：无论何种分支，浮层始终完整落在视口内（任务3）
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    pos.top = Math.min(Math.max(pos.top, 8), Math.max(8, vh - size.height - 8));
+    pos.left = Math.min(Math.max(pos.left, 8), Math.max(8, vw - size.width - 8));
     popover.el.style.top = pos.top + 'px';
     popover.el.style.left = pos.left + 'px';
+  }
+
+  // ---------- 滚动跟随（任务3）：浮层打开期间监听 scroll/resize，rAF 节流重定位 ----------
+  var popoverRaf = 0;
+  var popoverFollowHandler = null;
+
+  function startPopoverFollow() {
+    if (popoverFollowHandler) return;
+    popoverFollowHandler = function () {
+      if (popoverRaf) return;
+      popoverRaf = requestAnimationFrame(function () {
+        popoverRaf = 0;
+        if (!popover) return;
+        var rect = getSelectionRect();
+        if (!rect) return; // 选区已失效：保持当前位置
+        var vh = window.innerHeight;
+        // 选区完全滚出视口 -> 关闭浮层，避免无锚点漂浮
+        if (rect.bottom <= 0 || rect.top >= vh) {
+          hidePopover();
+          return;
+        }
+        positionPopover();
+      });
+    };
+    // capture 阶段可捕获任意嵌套滚动容器的 scroll（scroll 不冒泡）
+    window.addEventListener('scroll', popoverFollowHandler, { capture: true, passive: true });
+    window.addEventListener('resize', popoverFollowHandler, { passive: true });
+  }
+
+  function stopPopoverFollow() {
+    if (!popoverFollowHandler) return;
+    window.removeEventListener('scroll', popoverFollowHandler, { capture: true });
+    window.removeEventListener('resize', popoverFollowHandler);
+    popoverFollowHandler = null;
+    if (popoverRaf) {
+      cancelAnimationFrame(popoverRaf);
+      popoverRaf = 0;
+    }
   }
 
   function updatePopoverActions() {
@@ -487,6 +531,7 @@
           });
           document.addEventListener('keydown', onPopoverKey);
         }
+        startPopoverFollow();
         positionPopover();
         if (!popover.term || current !== popover.term) requestExplain();
         sendResponse({ ok: true, selection: current });
