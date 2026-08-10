@@ -43,6 +43,28 @@ test('选区在视口上方：clamp 到 MARGIN（top 不为负）', () => {
   assert.equal(pos.top, Popover.MARGIN);
 });
 
+test('滚动跟随（clamp:false）：选区滚出视口上方时 top 为负（浮层随之滚出）', () => {
+  const pos = Popover.computePopoverPosition(
+    { top: -200, left: 50, width: 120, height: 20 },
+    { width: 1280, height: 800 },
+    { width: 360, height: 300 },
+    { clamp: false }
+  );
+  assert.equal(pos.placement, 'below');
+  assert.equal(pos.top, -200 + 20 + Popover.GAP); // -172，已滚出视口上方
+});
+
+test('滚动跟随（clamp:false）：选区滚出视口下方时 top 超界（浮层随之滚出）', () => {
+  const pos = Popover.computePopoverPosition(
+    { top: 1200, left: 50, width: 120, height: 20 },
+    { width: 1280, height: 800 },
+    { width: 360, height: 300 },
+    { clamp: false }
+  );
+  assert.equal(pos.placement, 'above');
+  assert.equal(pos.top, 1200 - Popover.GAP - 300); // 892 > 800，已滚出视口下方
+});
+
 test('水平越界：右侧 clamp 到视口内', () => {
   const pos = Popover.computePopoverPosition(
     { top: 100, left: 1200, width: 60, height: 20 },

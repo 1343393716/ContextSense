@@ -52,7 +52,7 @@
       hidePopover(); // 点击空白清除选区 -> 关闭浮层
       return;
     }
-    positionPopover(); // 重选词 -> 重新定位
+    positionPopover(true); // 重选词 -> 重新定位并锁定方向
     if (sel !== popover.term) requestExplain(); // 选词变化 -> 重新请求
   }, { passive: true });
   document.addEventListener('keyup', captureSelection, { passive: true });
@@ -238,6 +238,7 @@
       term: '',
       requestId: '',
       state: 'idle',
+      placement: '',
       content: ''
     };
   }
@@ -254,7 +255,7 @@
     if (e.key === 'Escape') hidePopover();
   }
 
-  function positionPopover() {
+  function positionPopover(clamp) {
     if (!popover) return;
     var rect = getSelectionRect();
     if (!rect) return;
@@ -263,25 +264,41 @@
       height: Math.round(window.innerHeight * POPOVER_MAX_HEIGHT_RATIO)
     };
     var pos;
+    var follow = !clamp;
     if (window.ContextPopover && window.ContextPopover.computePopoverPosition) {
-      pos = window.ContextPopover.computePopoverPosition(
-        rect,
-        { width: window.innerWidth, height: window.innerHeight },
-        size
-      );
+      if (follow) {
+        // 滚动跟随：按打开时锁定的方向跟随选区，不 clamp（选区滚出视口时浮层一起滚出）
+        var gap = (window.ContextPopover.GAP != null) ? window.ContextPopover.GAP : 8;
+        if (popover.placement === 'above') {
+          pos = { top: rect.top - gap - size.height, left: rect.left, placement: 'above' };
+        } else {
+          pos = { top: rect.bottom + gap, left: rect.left, placement: 'below' };
+        }
+      } else {
+        pos = window.ContextPopover.computePopoverPosition(
+          rect,
+          { width: window.innerWidth, height: window.innerHeight },
+          size
+        );
+        popover.placement = pos.placement;
+      }
     } else {
       pos = { top: rect.bottom + 8, left: rect.left, placement: 'below' };
+      if (!follow) popover.placement = 'below';
     }
-    // 兜底 clamp：无论何种分支，浮层始终完整落在视口内（任务3）
-    var vw = window.innerWidth;
-    var vh = window.innerHeight;
-    pos.top = Math.min(Math.max(pos.top, 8), Math.max(8, vh - size.height - 8));
-    pos.left = Math.min(Math.max(pos.left, 8), Math.max(8, vw - size.width - 8));
+    if (!follow) {
+      // 初始定位兜底 clamp：浮层始终完整落在视口内（任务3）
+      var vw = window.innerWidth;
+      var vh = window.innerHeight;
+      pos.top = Math.min(Math.max(pos.top, 8), Math.max(8, vh - size.height - 8));
+      pos.left = Math.min(Math.max(pos.left, 8), Math.max(8, vw - size.width - 8));
+    }
     popover.el.style.top = pos.top + 'px';
     popover.el.style.left = pos.left + 'px';
   }
 
   // ---------- 滚动跟随（任务3）：浮层打开期间监听 scroll/resize，rAF 节流重定位 ----------
+  // 选区滚出视口时浮层被 clamp 到视口边缘贴边停留，不自动关闭，由用户手动关闭（L4 反馈）。
   var popoverRaf = 0;
   var popoverFollowHandler = null;
 
@@ -294,13 +311,7 @@
         if (!popover) return;
         var rect = getSelectionRect();
         if (!rect) return; // 选区已失效：保持当前位置
-        var vh = window.innerHeight;
-        // 选区完全滚出视口 -> 关闭浮层，避免无锚点漂浮
-        if (rect.bottom <= 0 || rect.top >= vh) {
-          hidePopover();
-          return;
-        }
-        positionPopover();
+        positionPopover(false);
       });
     };
     // capture 阶段可捕获任意嵌套滚动容器的 scroll（scroll 不冒泡）
@@ -532,7 +543,7 @@
           document.addEventListener('keydown', onPopoverKey);
         }
         startPopoverFollow();
-        positionPopover();
+        positionPopover(true);
         if (!popover.term || current !== popover.term) requestExplain();
         sendResponse({ ok: true, selection: current });
       } catch (err) {
