@@ -39,7 +39,7 @@
     var sections = window.ContextMD.splitSections(html, SECTION_LABELS);
     if (!sections.length) return html;
     return sections.map(function (s) {
-      return '<section' + (s.label ? ' data-section="' + s.label + '"' : '') + '>' + s.html + '</section>';
+      return '<section class="detail-section"' + (s.label ? ' data-section="' + s.label + '"' : '') + '>' + s.html + '</section>';
     }).join('');
   }
 
