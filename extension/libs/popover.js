@@ -1,7 +1,8 @@
 /**
  * 浮层定位（纯函数，Node 环境可单测）。
  * 策略：优先显示在选区下方；下方放不下且上方放得下时翻到上方；
- *       水平方向对齐选区左缘；最终位置始终 clamp 到视口内（不溢出）。
+ *       水平方向对齐选区左缘；初始定位 clamp 到视口内（不溢出），
+ *       滚动跟随模式（opts.clamp=false）不 clamp，随选区一起滚出视口。
  */
 (function (global) {
   'use strict';
@@ -17,9 +18,11 @@
    * @param {{top:number,left:number,width:number,height:number}} rect 选区矩形（视口坐标）
    * @param {{width:number,height:number}} viewport 视口尺寸
    * @param {{width:number,height:number}} size 浮层尺寸
+   * @param {{clamp:boolean}} [opts] 是否 clamp 到视口内（默认 true；滚动跟随传 false）
    * @returns {{top:number,left:number,placement:'below'|'above'}}
    */
-  function computePopoverPosition(rect, viewport, size) {
+  function computePopoverPosition(rect, viewport, size, opts) {
+    var clampToViewport = !opts || opts.clamp !== false;
     var vw = Math.max(viewport.width || 0, 0);
     var vh = Math.max(viewport.height || 0, 0);
     var pw = Math.min(Math.max(size.width || 0, 0), Math.max(vw - MARGIN * 2, 0));
@@ -50,8 +53,12 @@
       }
     }
 
-    // 最终统一 clamp：任何分支都不允许溢出视口
-    return { top: Math.round(clamp(top, MARGIN, maxTop)), left: Math.round(left), placement: placement };
+    if (clampToViewport) {
+      // 初始定位：统一 clamp，任何分支都不允许溢出视口
+      return { top: Math.round(clamp(top, MARGIN, maxTop)), left: Math.round(left), placement: placement };
+    }
+    // 滚动跟随：不 clamp，浮层随选区移动（选区滚出视口时浮层一起滚出）
+    return { top: Math.round(top), left: Math.round(rectLeft), placement: placement };
   }
 
   var api = { computePopoverPosition: computePopoverPosition, MARGIN: MARGIN, GAP: GAP };
