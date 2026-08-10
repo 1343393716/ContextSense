@@ -178,6 +178,23 @@ body {
   background: #eef1fa;
   color: var(--primary);
   letter-spacing: 0.2px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.detail-tag:hover { background: #e2e8fa; }
+.detail-tag:active { transform: scale(0.96); }
+.detail-tag.highlighted {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+/* 结果区四段式定位高亮（任务1） */
+.detail-section.detail-highlight {
+  background: rgba(79, 110, 247, 0.10);
+  border-radius: 8px;
+  padding: 2px 6px;
+  margin: 2px -6px;
 }
 
 /* ---------- 输入 + 获取解释 ---------- */

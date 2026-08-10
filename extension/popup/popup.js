@@ -22,6 +22,7 @@
   };
   var LONG_RESULT_THRESHOLD = 350; // 释义超过该长度时提供「在页面查看完整释义」
   var MAX_PASTE_CHARS = 4000;
+  var SECTION_LABELS = ['全称', '含义', '示例', '补充']; // 四段式标签（任务1）
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -29,6 +30,63 @@
     if (window.ContextMD && window.ContextMD.render) return window.ContextMD.render(text);
     // 兜底：md.js 未加载时仅做 HTML 转义
     return String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // 任务1：按 h2 标题切段并用 <section data-section> 包装，供四段式标签定位高亮
+  function sectionizeAnswer(mdText) {
+    var html = renderMd(mdText);
+    if (!window.ContextMD || !window.ContextMD.splitSections) return html;
+    var sections = window.ContextMD.splitSections(html, SECTION_LABELS);
+    if (!sections.length) return html;
+    return sections.map(function (s) {
+      return '<section' + (s.label ? ' data-section="' + s.label + '"' : '') + '>' + s.html + '</section>';
+    }).join('');
+  }
+
+  var highlightSection = null;
+
+  function clearHighlight() {
+    highlightSection = null;
+    var tags = els.detailTags.querySelectorAll('.detail-tag.highlighted');
+    for (var i = 0; i < tags.length; i++) tags[i].classList.remove('highlighted');
+  }
+
+  function setTagActive(label, active) {
+    var tags = els.detailTags.querySelectorAll('.detail-tag');
+    for (var i = 0; i < tags.length; i++) {
+      tags[i].classList.toggle('highlighted', active && tags[i].textContent.trim() === label);
+    }
+  }
+
+  function toggleHighlight(label) {
+    var section = els.resultText.querySelector('section[data-section="' + label + '"]');
+    if (!section) {
+      els.resultWarn.textContent = '未找到「' + label + '」对应段落，请尝试重新获取解释。';
+      els.resultWarn.classList.remove('hidden');
+      return;
+    }
+    els.resultWarn.textContent = '';
+    els.resultWarn.classList.add('hidden');
+    if (highlightSection === label) {
+      section.classList.remove('detail-highlight');
+      setTagActive(label, false);
+      highlightSection = null;
+      return;
+    }
+    var prev = els.resultText.querySelector('section.detail-highlight');
+    if (prev) prev.classList.remove('detail-highlight');
+    section.classList.add('detail-highlight');
+    section.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    setTagActive(label, true);
+    highlightSection = label;
+  }
+
+  function bindDetailTags() {
+    els.detailTags.addEventListener('click', function (e) {
+      var tag = e.target.closest ? e.target.closest('.detail-tag') : null;
+      if (!tag) return;
+      toggleHighlight(tag.textContent.trim());
+    });
   }
 
   var els = {
@@ -254,7 +312,8 @@
     lastAnswer = answer;
     var isLong = answer.length > LONG_RESULT_THRESHOLD;
     var preview = isLong ? answer.slice(0, LONG_RESULT_THRESHOLD) + '…' : answer;
-    els.resultText.innerHTML = renderMd(preview);
+    els.resultText.innerHTML = sectionizeAnswer(preview);
+    clearHighlight();
     els.btnOpenPage.classList.toggle('hidden', !isLong);
     els.usageLine.textContent = formatUsage(usage);
     els.resultWarn.textContent = warning || '';
@@ -316,6 +375,7 @@
     }
     lastAnswer = text.length > MAX_PASTE_CHARS ? text.slice(0, MAX_PASTE_CHARS) + '…' : text;
     els.resultText.innerHTML = renderMd(lastAnswer);
+    clearHighlight();
     els.usageLine.textContent = '';
     els.resultWarn.textContent = '';
     els.resultWarn.classList.add('hidden');
@@ -346,6 +406,7 @@
   }
 
   function bindEvents() {
+    bindDetailTags();
     els.tabMode1.addEventListener('click', function () { switchMode('mode1'); });
     els.tabMode2.addEventListener('click', function () { switchMode('mode2'); });
     els.btnExplain.addEventListener('click', explain);
