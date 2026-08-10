@@ -55,3 +55,28 @@ test('未闭合代码块兜底输出', () => {
   const html = MD.render('```\n未闭合');
   assert.ok(html.includes('<pre><code>未闭合</code></pre>'));
 });
+
+test('splitSections：四段式标题正确切段并按标签返回', () => {
+  const html = MD.render('## 全称\nMCP 全称是 Model Context Protocol\n## 含义\n含义内容\n## 示例\n示例内容\n## 补充\n补充内容');
+  const sections = MD.splitSections(html, ['全称', '含义', '示例', '补充']);
+  assert.deepEqual(sections.map((s) => s.label), ['全称', '含义', '示例', '补充']);
+  assert.ok(sections[0].html.includes('MCP 全称是 Model Context Protocol'));
+  assert.ok(sections[3].html.includes('补充内容'));
+});
+
+test('splitSections：无 h2 时返回空数组', () => {
+  const html = MD.render('纯文本内容，没有章节标题');
+  assert.deepEqual(MD.splitSections(html, ['全称']), []);
+});
+
+test('splitSections：保留未命中段落与标题前内容（label 为 null）', () => {
+  const html = MD.render('前言文字\n## 全称\n全称内容\n## 其他\n其他内容\n## 示例\n示例内容');
+  const sections = MD.splitSections(html, ['全称', '含义', '示例', '补充']);
+  assert.equal(sections.length, 4);
+  assert.equal(sections[0].label, null);
+  assert.ok(sections[0].html.includes('前言文字'));
+  assert.equal(sections[1].label, '全称');
+  assert.equal(sections[2].label, null);
+  assert.ok(sections[2].html.includes('其他内容'));
+  assert.equal(sections[3].label, '示例');
+});
