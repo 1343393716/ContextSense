@@ -126,7 +126,8 @@ test('buildMessages：包含 system 角色与术语/上下文', () => {
 test('systemPrompt：专业模式为四段式详解', () => {
   const p = AI.systemPrompt('professional');
   assert.ok(p.includes('四个方面'));
-  assert.ok(p.includes('400 字'));
+  assert.ok(p.includes('## 全称'));
+  assert.ok(p.includes('100 字'));
   assert.ok(p.includes('全称与中文名'));
 });
 

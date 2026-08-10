@@ -148,7 +148,47 @@
     return html;
   }
 
-  var api = { render: render, escapeHtml: escapeHtml, renderInline: renderInline };
+  function matchLabel(text, labels) {
+    for (var i = 0; i < labels.length; i++) {
+      if (text.indexOf(labels[i]) >= 0) return labels[i];
+    }
+    return null;
+  }
+
+  /**
+   * 按渲染后 HTML 中的 h2 标题切段（供四段式标签定位高亮使用）。
+   * @param {string} html render() 输出的 HTML
+   * @param {string[]} labels 期望的章节标签（如 ['全称','含义','示例','补充']）
+   * @returns {{label:(string|null), html:string}[]} 按 h2 切分的全部段落；label 为 null 表示未命中
+   */
+  function splitSections(html, labels) {
+    var sections = [];
+    if (!html || !labels || !labels.length) return sections;
+    var re = /<h2[^>]*>([\s\S]*?)<\/h2>/g;
+    var matches = [];
+    var m;
+    while ((m = re.exec(html)) !== null) {
+      matches.push({
+        start: m.index,
+        end: m.index + m[0].length,
+        text: m[1].replace(/<[^>]+>/g, '').replace(/&[a-z]+;/gi, ' ').trim()
+      });
+    }
+    if (!matches.length) return sections;
+    if (matches[0].start > 0) {
+      // 第一个标题前的内容原样保留（不归属任何章节）
+      sections.push({ label: null, html: html.slice(0, matches[0].start).trim() });
+    }
+    for (var i = 0; i < matches.length; i++) {
+      var label = matchLabel(matches[i].text, labels);
+      var from = matches[i].start;
+      var to = (i + 1 < matches.length) ? matches[i + 1].start : html.length;
+      sections.push({ label: label, html: html.slice(from, to).trim() });
+    }
+    return sections;
+  }
+
+  var api = { render: render, escapeHtml: escapeHtml, renderInline: renderInline, splitSections: splitSections };
   global.ContextMD = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
